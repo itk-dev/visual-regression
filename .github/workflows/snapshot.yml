@@ -146,3 +146,26 @@ jobs:
               --notes 'Visual regression snapshots, managed by itk-dev/visual-regression. Do not edit.' \
             || true
           gh release upload visual-snapshots "$ZIP" --clobber
+
+      - name: Prune
+        run: |
+          # Only vr--* assets are ever touched.
+          assets=$(gh release view visual-snapshots --json assets --jq '.assets[].name' | grep '^vr--' || true)
+
+          # Keep the 5 newest tag snapshots.
+          echo "$assets" | sed -nE 's/^vr--tag--([0-9]+\.[0-9]+\.[0-9]+)\.zip$/\1/p' \
+            | sort -V | head -n -5 \
+            | while read -r v; do
+                echo "Deleting vr--tag--$v.zip"
+                gh release delete-asset visual-snapshots "vr--tag--$v.zip" --yes || true
+              done
+
+          # Drop snapshots of release branches that are gone.
+          open=$(git ls-remote --heads origin 'release/*' | sed 's#.*refs/heads/release/##')
+          echo "$assets" | sed -nE 's/^vr--release--(.+)\.zip$/\1/p' \
+            | while read -r v; do
+                if ! grep -qxF "$v" <<<"$open"; then
+                  echo "Deleting vr--release--$v.zip"
+                  gh release delete-asset visual-snapshots "vr--release--$v.zip" --yes || true
+                fi
+              done
