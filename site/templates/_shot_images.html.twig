@@ -1,5 +1,18 @@
 <div class="vr-images">
-  {% for label, url in {Old: shot.old, New: shot.new, Diff: shot.diff_image} %}
+  {% if shot.status == 'changed' and shot.old and shot.new %}
+    <figure class="vr-images__wide">
+      <figcaption>Old ⟷ New · <a href="{{ root }}{{ shot.old }}">open old</a> · <a href="{{ root }}{{ shot.new }}">open new</a></figcaption>
+      <div class="vr-slider" style="--vr-pos: 50%">
+        <img src="{{ root }}{{ shot.new }}" alt="New: {{ shot.name }}, {{ shot.viewport }}" loading="lazy">
+        <img class="vr-slider__old" src="{{ root }}{{ shot.old }}" alt="Old: {{ shot.name }}, {{ shot.viewport }}" loading="lazy">
+        <input class="vr-slider__range" type="range" min="0" max="100" value="50" aria-label="Move between old and new">
+      </div>
+    </figure>
+    {% set images = {Diff: shot.diff_image} %}
+  {% else %}
+    {% set images = {Old: shot.old, New: shot.new, Diff: shot.diff_image} %}
+  {% endif %}
+  {% for label, url in images %}
     {% if (label == 'Old' and shot.status in ['changed', 'removed'])
        or (label == 'New' and shot.status in ['changed', 'added'])
        or (label == 'Diff' and shot.status == 'changed') %}

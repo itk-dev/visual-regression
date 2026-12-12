@@ -34,3 +34,18 @@ body { background: var(--itkaarhus-bg); color: var(--itkaarhus-text); }
   .vr-header, .vr-main, .vr-footer { padding-left: var(--itkaarhus-space-4); padding-right: var(--itkaarhus-space-4); }
   .vr-main h1 { font-size: 28px; }
 }
+
+/* Old/new slider: both images share one grid cell, so the frame is as tall
+   as the taller one. slider.js sets --vr-pos. */
+.vr-images__wide { grid-column: span 2; }
+.vr-slider { position: relative; display: grid; border: 1px solid var(--itkaarhus-border); border-radius: var(--itkaarhus-radius-2); overflow: hidden; }
+.vr-slider > * { grid-area: 1 / 1; }
+.vr-slider img { display: block; width: 100%; height: auto; border: 0; border-radius: 0; align-self: start; }
+.vr-slider__old { clip-path: inset(0 calc(100% - var(--vr-pos)) 0 0); }
+.vr-slider::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--vr-pos); width: 2px; margin-left: -1px; background: var(--itkaarhus-primary); pointer-events: none; }
+.vr-slider__range { width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.vr-slider:has(.vr-slider__range:focus-visible) { box-shadow: var(--itkaarhus-focus); }
+
+@media (max-width: 720px) {
+  .vr-images__wide { grid-column: auto; }
+}

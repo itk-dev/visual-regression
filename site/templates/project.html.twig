@@ -15,6 +15,14 @@
     {% include '_comparisons.html.twig' with {snapshots: project.releases} %}
   {% endif %}
 
+  <h2>History</h2>
+  {% if project.tags is empty %}
+    <p class="vr-muted">No tag snapshots yet.</p>
+  {% else %}
+    <p class="vr-muted">Each release compared with the one before it. The newest 5 tags are kept.</p>
+    {% include '_comparisons.html.twig' with {snapshots: project.tags} %}
+  {% endif %}
+
   <h2>Snapshots</h2>
   <ul class="vr-list">
     {% for snapshot in project.releases|merge(project.tags) %}

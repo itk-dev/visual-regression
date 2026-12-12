@@ -46,15 +46,40 @@ jobs:
       - name: Install dependencies
         run: composer install --working-directory=site --no-dev --no-interaction --no-progress
 
+      # Only an optimisation: the build is stateless and can recreate
+      # everything from the projects' assets.
+      - name: Restore the snapshot cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/var/cache
+          key: site-cache-${{ github.run_id }}
+          restore-keys: site-cache-
+
       - name: Build
+        id: build
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PROJECT: ${{ inputs.project }}
         run: php site/bin/build.php ${PROJECT:+"--project=$PROJECT"}
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      # Scheduled runs skip the deploy when no snapshot changed. A push or a
+      # manual run always deploys, since it may change only the site code.
+      - name: Upload the site
+        if: github.event_name != 'schedule' || steps.build.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site/build
 
-      - id: deploy
+      - name: Deploy
+        id: deploy
+        if: github.event_name != 'schedule' || steps.build.outputs.changed == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # Saved after a successful deploy only, so a failed deploy is retried
+      # by the next scheduled run.
+      - name: Save the snapshot cache
+        if: github.event_name != 'schedule' || steps.build.outputs.changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: site/var/cache
+          key: site-cache-${{ github.run_id }}

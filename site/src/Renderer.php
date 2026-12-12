@@ -54,7 +54,6 @@ final class Renderer
                 continue;
             }
 
-            $comparisons = [];
             foreach ($project->snapshots as $snapshot) {
                 $this->publishSnapshot($project, $snapshot);
                 $this->page('gallery.html.twig', $project->slug.'/'.$snapshot->id(), [
@@ -62,14 +61,15 @@ final class Renderer
                     'snapshot' => $snapshot,
                     'groups' => $this->gallery($project, $snapshot),
                 ]);
-                if (Snapshot::RELEASE === $snapshot->kind && null !== $snapshot->manifest->baselineRef()) {
+                // Release branches against the previous tag, and tags against
+                // theirs (history): each zip already holds its comparison.
+                if (null !== $snapshot->manifest->baselineRef()) {
                     $comparison = $this->comparison($project, $snapshot);
-                    $comparisons[$snapshot->id()] = $comparison;
                     $this->page('comparison.html.twig', $comparison['path'], ['project' => $project, 'comparison' => $comparison]);
                 }
             }
 
-            $this->page('project.html.twig', $project->slug, ['project' => $project, 'comparisons' => $comparisons]);
+            $this->page('project.html.twig', $project->slug, ['project' => $project]);
         }
     }
 
