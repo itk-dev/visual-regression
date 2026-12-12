@@ -597,9 +597,13 @@ permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
 ```
 
-Setup steps: check out the repo, run `shivammathur/setup-php` (PHP 8.3 with the
-`gd` extension, for WebP) and `composer install` in `site/`. Then
-`php site/bin/build.php [--project=owner/repo]` does the rest.
+Setup steps: check out the repo and run `composer install` in `site/`. Then
+`php site/bin/build.php [--project=owner/repo]` does the rest. **Decided:**
+PHP runs in ITK's `itkdev/php8.3-fpm` image through a `phpfpm` service in
+`docker-compose.yml` (with `COMPOSE_USER: runner`, as in the Drupal
+`site.yaml` template from `itk-dev/devops_itkdev-docker`), not
+`shivammathur/setup-php`. It's the same image locally and in CI, and it has GD
+with WebP.
 
 Build steps (in `build.php`):
 
@@ -800,7 +804,7 @@ this file.
 | The differing pixel count can be read reliably from Playwright's result | Recount from the diff image | Holds ("N pixels (ratio …)"). The ratio is rounded to 2 decimals, so `results.mjs` divides the count by the image size instead. |
 | Playwright honours the tsconfig `paths` alias for specs copied into `.vr/snapshot/project/` | Copy specs to a fixed path and import `snap` relatively | Holds. |
 | A reusable workflow can check out its own files at the right version via the `TOOLING_REF` constant | Pass the version as an input that must match the `uses:` ref | Only testable on GitHub; check during the pilot. |
-| `setup-php` provides GD with WebP support | Use the `imagick` extension only for conversion, or serve PNG | Holds for PHP 8.3 GD locally; check `setup-php` during the pilot. Images over 16383 px are kept as PNG (a WebP limit). |
+| `setup-php` provides GD with WebP support | Use the `imagick` extension only for conversion, or serve PNG | No longer applies: the build runs in `itkdev/php8.3-fpm`, whose GD has WebP (tested). Images over 16383 px are kept as PNG (a WebP limit). |
 
 **Defaults for open questions,** to use until the user decides otherwise:
 

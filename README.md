@@ -312,12 +312,13 @@ Preview the overview locally from zips on disk
 (`<dir>/<owner>/<repo>/vr--*.zip`), or from GitHub without `--local`:
 
 ```sh
-composer install --working-directory=site
-php site/bin/build.php --local=/path/to/zips
-php -S localhost:8000 -t site/build
+docker compose run --rm phpfpm composer install --working-dir=site
+docker compose run --rm --volume /path/to/zips:/zips phpfpm php site/bin/build.php --local=/zips
+php -S localhost:8000 -t site/build   # or any static file server
 ```
 
-It needs PHP 8.3 with the `gd` (with WebP) and `zip` extensions.
+PHP runs in ITK's `itkdev/php8.3-fpm` image (`docker-compose.yml`), locally
+and in `site.yml`, so only Docker is needed.
 
 ## Check during the first pilot
 

@@ -1,0 +1,16 @@
+# Runs the overview build in ITK's PHP image (GD with WebP, zip), the same way
+# locally and in .github/workflows/site.yml:
+#
+#   docker compose run --rm phpfpm composer install --working-dir=site
+#   docker compose run --rm phpfpm php site/bin/build.php
+services:
+  phpfpm:
+    image: itkdev/php8.3-fpm:latest
+    # CI sets COMPOSE_USER=runner so files are owned by the runner user.
+    user: ${COMPOSE_USER:-deploy}
+    working_dir: /app
+    environment:
+      - GITHUB_TOKEN
+      - GITHUB_REPOSITORY
+    volumes:
+      - .:/app
