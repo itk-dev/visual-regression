@@ -314,7 +314,7 @@ Preview the overview locally from zips on disk
 ```sh
 docker compose run --rm phpfpm composer install --working-dir=site
 docker compose run --rm --volume /path/to/zips:/zips phpfpm php site/bin/build.php --local=/zips
-php -S localhost:8000 -t site/build   # or any static file server
+docker compose run --rm --publish 8000:8000 phpfpm php -S 0.0.0.0:8000 -t site/build
 ```
 
 PHP runs in ITK's `itkdev/php8.3-fpm` image (`docker-compose.yml`), locally
