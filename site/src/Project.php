@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace ItkDev\VisualRegression;
 
+/**
+ * A project from projects.json and the snapshots found for it.
+ */
 final class Project
 {
     public readonly string $name;
@@ -17,6 +20,10 @@ final class Project
     /** @var array<string, Snapshot> by id */
     public array $snapshots = [];
 
+    /**
+     * @param string      $repo the GitHub repo, "owner/repo"
+     * @param string|null $name the display name; the repo name when empty
+     */
     public function __construct(
         public readonly string $repo,
         ?string $name = null,
@@ -27,9 +34,9 @@ final class Project
     }
 
     /**
-     * Release branch snapshots, newest version first.
+     * Release branch snapshots.
      *
-     * @return list<Snapshot>
+     * @return list<Snapshot> newest version first
      */
     public function releases(): array
     {
@@ -37,9 +44,9 @@ final class Project
     }
 
     /**
-     * Tag snapshots, newest version first.
+     * Tag snapshots.
      *
-     * @return list<Snapshot>
+     * @return list<Snapshot> newest version first
      */
     public function tags(): array
     {
@@ -47,7 +54,11 @@ final class Project
     }
 
     /**
-     * The baseline a snapshot was compared with, if that snapshot is still kept.
+     * The baseline a snapshot was compared with.
+     *
+     * @param Snapshot $snapshot the snapshot whose baseline to find
+     *
+     * @return Snapshot|null the baseline tag snapshot, or null if there was none or it has been pruned
      */
     public function baselineOf(Snapshot $snapshot): ?Snapshot
     {
@@ -57,7 +68,11 @@ final class Project
     }
 
     /**
-     * @return list<Snapshot>
+     * The project's snapshots of one kind.
+     *
+     * @param string $kind Snapshot::RELEASE or Snapshot::TAG
+     *
+     * @return list<Snapshot> newest version first
      */
     private function ofKind(string $kind): array
     {

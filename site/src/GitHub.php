@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -16,6 +17,11 @@ final class GitHub
     private readonly HttpClientInterface $api;
     private readonly HttpClientInterface $downloads;
 
+    /**
+     * Creates the API and download clients.
+     *
+     * @param string|null $token a GitHub token for the API, or null to call it anonymously
+     */
     public function __construct(?string $token)
     {
         $headers = [
@@ -32,7 +38,13 @@ final class GitHub
     }
 
     /**
-     * @return array<string, mixed>|null null when the resource doesn't exist
+     * Gets a REST API resource.
+     *
+     * @param string $path the API path, e.g. "repos/itk-dev/foo"
+     *
+     * @return array<string, mixed>|null the decoded response, or null when the resource doesn't exist
+     *
+     * @throws ExceptionInterface on network errors and error responses other than 404
      */
     public function get(string $path): ?array
     {
@@ -44,6 +56,14 @@ final class GitHub
         return $response->toArray();
     }
 
+    /**
+     * Downloads a file (e.g. a release asset), following redirects.
+     *
+     * @param string $url  the public download URL
+     * @param string $file where to write the file
+     *
+     * @throws ExceptionInterface on network errors and error responses
+     */
     public function download(string $url, string $file): void
     {
         $response = $this->downloads->request('GET', $url);

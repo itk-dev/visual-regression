@@ -15,12 +15,23 @@ final class Manifest
     public const string FILE_PATTERN = '/^[A-Za-z0-9_-]+\.png$/';
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed> $data the validated manifest
      */
     private function __construct(public readonly array $data)
     {
     }
 
+    /**
+     * Reads and validates a manifest.json.
+     *
+     * @param string $file path to manifest.json
+     *
+     * @return self the manifest
+     *
+     * @throws \JsonException    if the file isn't valid JSON
+     * @throws \RuntimeException if the manifest has an unknown schema, misses
+     *                           required parts or has an invalid shot
+     */
     public static function fromFile(string $file): self
     {
         $data = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
@@ -42,18 +53,30 @@ final class Manifest
         return new self($data);
     }
 
+    /**
+     * The ref the snapshot was compared with.
+     *
+     * @return string|null e.g. "1.2.2" or "v1.2.2", or null when there was no baseline
+     */
     public function baselineRef(): ?string
     {
         return $this->data['baseline']['ref'] ?? null;
     }
 
+    /**
+     * When the screenshots were taken.
+     *
+     * @return \DateTimeImmutable the capture time
+     */
     public function capturedAt(): \DateTimeImmutable
     {
         return new \DateTimeImmutable($this->data['head']['capturedAt'] ?? 'now');
     }
 
     /**
-     * @return array{total: int, changed: int, added: int, removed: int, unchanged: int}
+     * The number of shots per status.
+     *
+     * @return array{total: int, changed: int, added: int, removed: int, unchanged: int} the counts
      */
     public function summary(): array
     {
@@ -61,7 +84,9 @@ final class Manifest
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * Every shot with its status.
+     *
+     * @return list<array<string, mixed>> the shots, as in manifest.json
      */
     public function shots(): array
     {

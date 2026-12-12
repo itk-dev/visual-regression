@@ -15,8 +15,14 @@ final class ImageConverter
     private const int WEBP_MAX = 16383;
 
     /**
-     * Converts $png to WebP next to $target (without extension) and returns
-     * the file written. Images too large for WebP are kept as PNG.
+     * Converts a PNG to WebP. Images too large for WebP are kept as PNG.
+     *
+     * @param string $png    the PNG to convert
+     * @param string $target the file to write, without extension
+     *
+     * @return string the file written: $target with ".webp" or ".png"
+     *
+     * @throws \RuntimeException if $png isn't a readable PNG
      */
     public function convert(string $png, string $target): string
     {

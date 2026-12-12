@@ -27,6 +27,11 @@ final class Renderer
 
     private readonly Environment $twig;
 
+    /**
+     * @param string $siteDir   the site/ directory (templates, public assets, vendor)
+     * @param string $outputDir where to write the site; emptied by build()
+     * @param string $siteRepo  this repo, "owner/repo", for the refresh links
+     */
     public function __construct(
         private readonly string $siteDir,
         private readonly string $outputDir,
@@ -38,7 +43,12 @@ final class Renderer
     }
 
     /**
-     * @param list<Project> $projects
+     * Writes the whole site: index, project, gallery and comparison pages,
+     * the snapshots' images and manifests, and the assets.
+     *
+     * @param list<Project> $projects every project from projects.json, with its snapshots
+     *
+     * @throws \Twig\Error\Error if a template fails to render
      */
     public function build(array $projects): void
     {
@@ -74,7 +84,13 @@ final class Renderer
     }
 
     /**
-     * The path of a snapshot's comparison page, e.g. "foo/release-1.2.3...1.2.2".
+     * The path of a snapshot's comparison page. Also available in templates
+     * as comparison_path().
+     *
+     * @param Project  $project  the project
+     * @param Snapshot $snapshot a snapshot that has a baseline
+     *
+     * @return string e.g. "foo/release-1.2.3...1.2.2"
      */
     public static function comparisonPath(Project $project, Snapshot $snapshot): string
     {
@@ -82,7 +98,13 @@ final class Renderer
     }
 
     /**
-     * @return array<string, mixed>
+     * Builds the view model for a comparison page: the shots that aren't
+     * unchanged, grouped by user, with their old, new and diff images.
+     *
+     * @param Project  $project the project
+     * @param Snapshot $head    the snapshot that was compared with its baseline
+     *
+     * @return array<string, mixed> path, head, baseline, baseline_label and groups
      */
     private function comparison(Project $project, Snapshot $head): array
     {
@@ -115,6 +137,12 @@ final class Renderer
     }
 
     /**
+     * Builds the view model for a gallery page: every screenshot of a
+     * snapshot, grouped by user and name.
+     *
+     * @param Project  $project  the project
+     * @param Snapshot $snapshot the snapshot to show
+     *
      * @return array<string, array<string, list<array{viewport: string, url: ?string}>>> user => name => viewports
      */
     private function gallery(Project $project, Snapshot $snapshot): array
@@ -137,19 +165,30 @@ final class Renderer
     }
 
     /**
+     * Sorts groups by user name, with anonymous first.
+     *
      * @template T
      *
-     * @param array<string, T> $groups
+     * @param array<string, T> $groups groups keyed by user
      *
-     * @return array<string, T>
+     * @return array<string, T> the sorted groups
      */
     private function anonymousFirst(array $groups): array
     {
-        uksort($groups, static fn (string $a, string $b) => [$a !== 'anonymous', $a] <=> [$b !== 'anonymous', $b]);
+        uksort($groups, static fn (string $a, string $b) => ['anonymous' !== $a, $a] <=> ['anonymous' !== $b, $b]);
 
         return $groups;
     }
 
+    /**
+     * The URL of a snapshot's image, relative to the site root.
+     *
+     * @param Project  $project  the project
+     * @param Snapshot $snapshot the snapshot holding the image
+     * @param string   $path     the PNG's path in the zip, e.g. "screenshots/frontpage--desktop.png"
+     *
+     * @return string|null e.g. "foo/1.2.2/screenshots/frontpage--desktop.webp", or null if the snapshot doesn't have it
+     */
     private function imageUrl(Project $project, Snapshot $snapshot, string $path): ?string
     {
         $image = $snapshot->image($path);
@@ -157,6 +196,12 @@ final class Renderer
         return null === $image ? null : sprintf('%s/%s/%s', $project->slug, $snapshot->id(), $image);
     }
 
+    /**
+     * Copies a snapshot's converted images and manifest.json to the site.
+     *
+     * @param Project  $project  the project
+     * @param Snapshot $snapshot the snapshot to publish
+     */
     private function publishSnapshot(Project $project, Snapshot $snapshot): void
     {
         $target = sprintf('%s/%s/%s', $this->outputDir, $project->slug, $snapshot->id());
@@ -167,7 +212,14 @@ final class Renderer
     }
 
     /**
-     * @param array<string, mixed> $context
+     * Renders a template to <path>/index.html, with "root" set to the
+     * relative path back to the site root.
+     *
+     * @param string               $template the Twig template
+     * @param string               $path     the page's directory, relative to the site root ("" for the index)
+     * @param array<string, mixed> $context  the template variables
+     *
+     * @throws \Twig\Error\Error if the template fails to render
      */
     private function page(string $template, string $path, array $context): void
     {
@@ -177,6 +229,10 @@ final class Renderer
         file_put_contents($dir.'/index.html', $this->twig->render($template, $context + ['root' => $root]));
     }
 
+    /**
+     * Copies the design system's CSS, icon sprite and emblems and the site's
+     * own assets to assets/.
+     */
     private function copyAssets(): void
     {
         $designSystem = $this->siteDir.'/vendor/itk-dev/itkaarhus-design-system/assets';

@@ -54,7 +54,7 @@ foreach ($projects as $project) {
             $project->snapshots[$snapshot->id()] = $snapshot;
         }
         echo sprintf("%s: %d snapshots\n", $project->repo, count($project->snapshots));
-    } catch (\Throwable $e) {
+    } catch (Throwable $e) {
         // One broken project must not take the whole overview down.
         $project->problem = 'error: '.$e->getMessage();
         $project->snapshots = [];

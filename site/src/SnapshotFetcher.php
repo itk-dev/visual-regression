@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace ItkDev\VisualRegression;
 
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
+
 /**
  * Lists a project's vr--* assets and turns each into an unpacked, converted
  * Snapshot in the cache. Cache entries are keyed by asset name and
@@ -17,7 +19,10 @@ final class SnapshotFetcher
     private array $used = [];
 
     /**
-     * @param string|null $localDir read zips from <dir>/<owner>/<repo>/ instead of GitHub (local preview)
+     * @param GitHub         $github    lists and downloads the assets
+     * @param ImageConverter $converter converts the screenshots to WebP
+     * @param string         $cacheDir  where unpacked snapshots are kept between builds
+     * @param string|null    $localDir  read zips from <dir>/<owner>/<repo>/ instead of GitHub (local preview)
      */
     public function __construct(
         private readonly GitHub $github,
@@ -28,7 +33,13 @@ final class SnapshotFetcher
     }
 
     /**
-     * @return list<array{name: string, updatedAt: string, url: string}>
+     * Lists a project's snapshot zips on its visual-snapshots pre-release.
+     *
+     * @param Project $project the project to list
+     *
+     * @return list<array{name: string, updatedAt: string, url: string}> the vr--* zips; empty if there's no release
+     *
+     * @throws ExceptionInterface if GitHub can't be reached
      */
     public function assets(Project $project): array
     {
@@ -52,7 +63,18 @@ final class SnapshotFetcher
     }
 
     /**
-     * @param array{name: string, updatedAt: string, url: string} $asset
+     * Returns a snapshot zip as an unpacked, converted snapshot, using the
+     * cache when the asset hasn't changed.
+     *
+     * @param Project                                             $project the project the asset belongs to
+     * @param array{name: string, updatedAt: string, url: string} $asset   an asset from assets()
+     * @param bool                                                $refresh download it again even if it's cached
+     *
+     * @return Snapshot the snapshot
+     *
+     * @throws \RuntimeException  if the zip or its manifest is invalid
+     * @throws \JsonException     if a JSON file in the zip or cache can't be decoded
+     * @throws ExceptionInterface if the download fails
      */
     public function fetch(Project $project, array $asset, bool $refresh = false): Snapshot
     {
@@ -77,7 +99,8 @@ final class SnapshotFetcher
     }
 
     /**
-     * Removes cache entries this build didn't use, so the cache doesn't grow.
+     * Removes the cache entries this build didn't use, so the cache doesn't
+     * grow. Call it after every fetch() of the build.
      */
     public function prune(): void
     {
@@ -88,11 +111,27 @@ final class SnapshotFetcher
         }
     }
 
+    /**
+     * Whether zips are read from disk instead of GitHub.
+     *
+     * @return bool true for a local preview
+     */
     public function isLocal(): bool
     {
         return null !== $this->localDir;
     }
 
+    /**
+     * Downloads a zip, extracts the expected entries, validates the manifest
+     * and converts the images into $dir.
+     *
+     * @param string $url the asset's download URL (or path, for a local preview)
+     * @param string $dir the cache entry to create
+     *
+     * @throws \RuntimeException  if the zip or its manifest is invalid
+     * @throws \JsonException     if manifest.json isn't valid JSON
+     * @throws ExceptionInterface if the download fails
+     */
     private function unpack(string $url, string $dir): void
     {
         $work = $dir.'.tmp';
@@ -144,9 +183,11 @@ final class SnapshotFetcher
     }
 
     /**
-     * @param list<array{name: string, updatedAt: string, url: string}> $assets
+     * Keeps only assets named like snapshot zips.
      *
-     * @return list<array{name: string, updatedAt: string, url: string}>
+     * @param list<array{name: string, updatedAt: string, url: string}> $assets the release's assets
+     *
+     * @return list<array{name: string, updatedAt: string, url: string}> the vr--<kind>--<version>.zip assets
      */
     private function onlySnapshots(array $assets): array
     {
