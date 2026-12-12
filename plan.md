@@ -793,14 +793,14 @@ Build so that each one is easy to check during the user's manual test, and
 point them out in the README. If one fails, apply the fallback and note it in
 this file.
 
-| Assumption | Fallback |
-|---|---|
-| `expect.soft(buffer).toMatchSnapshot()` with a custom `snapshotPathTemplate` compares against the unpacked baseline, and writes `*-diff.png` on mismatch | Compare in `results.mjs` with `pixelmatch` directly |
-| Playwright gives a usable result when page heights differ | Pad the images and diff with `pixelmatch` in `results.mjs` |
-| The differing pixel count can be read reliably from Playwright's result | Recount from the diff image |
-| Playwright honours the tsconfig `paths` alias for specs copied into `.vr/snapshot/project/` | Copy specs to a fixed path and import `snap` relatively |
-| A reusable workflow can check out its own files at the right version via the `TOOLING_REF` constant | Pass the version as an input that must match the `uses:` ref |
-| `setup-php` provides GD with WebP support | Use the `imagick` extension only for conversion, or serve PNG |
+| Assumption | Fallback | Status (Playwright 1.65.2, tested locally 2026-12-12) |
+|---|---|---|
+| `expect.soft(buffer).toMatchSnapshot()` with a custom `snapshotPathTemplate` compares against the unpacked baseline, and writes `*-diff.png` on mismatch | Compare in `results.mjs` with `pixelmatch` directly | Holds. `snap()` reads the diff from the test's attachments. |
+| Playwright gives a usable result when page heights differ | Pad the images and diff with `pixelmatch` in `results.mjs` | Holds: the diff has the larger size, with both overlaid. |
+| The differing pixel count can be read reliably from Playwright's result | Recount from the diff image | Holds ("N pixels (ratio …)"). The ratio is rounded to 2 decimals, so `results.mjs` divides the count by the image size instead. |
+| Playwright honours the tsconfig `paths` alias for specs copied into `.vr/snapshot/project/` | Copy specs to a fixed path and import `snap` relatively | Holds. |
+| A reusable workflow can check out its own files at the right version via the `TOOLING_REF` constant | Pass the version as an input that must match the `uses:` ref | Only testable on GitHub; check during the pilot. |
+| `setup-php` provides GD with WebP support | Use the `imagick` extension only for conversion, or serve PNG | Holds for PHP 8.3 GD locally; check `setup-php` during the pilot. Images over 16383 px are kept as PNG (a WebP limit). |
 
 **Defaults for open questions,** to use until the user decides otherwise:
 
