@@ -7,16 +7,9 @@
         "php": ">=8.3",
         "ext-gd": "*",
         "ext-zip": "*",
-        "itk-dev/itkaarhus-design-system": "^0.7",
         "symfony/http-client": "^7.3",
         "twig/twig": "^3.21"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/itk-dev/itkaarhus-design-system"
-        }
-    ],
     "autoload": {
         "psr-4": {
             "ItkDev\\VisualRegression\\": "src/"

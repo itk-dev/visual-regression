@@ -41,7 +41,7 @@ jobs:
       # site.yaml template from itk-dev/devops_itkdev-docker.
       - name: Install dependencies
         env:
-          # Lets Composer fetch the design system from GitHub without hitting rate limits.
+          # Lets Composer download package archives from GitHub without hitting rate limits.
           COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: |
           docker compose pull --quiet

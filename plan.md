@@ -21,7 +21,7 @@ lists every project, the comparison, and the changed images.
 | Retention | **5 newest tag snapshots** + one per open release branch | History of the last 5 releases; nothing builds up over time. |
 | Diffing | Done by **Playwright in the project workflow** (`toMatchSnapshot()` against the baseline tag's screenshots) | Playwright's proven comparison (pixelmatch, good anti-aliasing handling); the overview only displays results. |
 | Overview hosting | **GitHub Pages**, deployed via Actions | Static, free, no server, no git history growth. |
-| Overview build | **Plain PHP + Twig** (standalone libraries, **no Symfony framework**) styled with the **ITK Aarhus design system**; no image diffing, only WebP conversion (GD) | The team's own language and templates; the design system is a Composer package of plain CSS; with no server, a framework adds nothing. |
+| Overview build | **Plain PHP + Twig** (standalone libraries, **no Symfony framework**) styled with the **ITK Aarhus design system**; no image diffing, only WebP conversion (GD) | The team's own language and templates; the design system is plain CSS, copied into the repo; with no server, a framework adds nothing. |
 | History | Each **tag snapshot is compared with the previous tag** when it's taken, so tag-to-tag history comes for free, each with a stable link | Older diffs can be linked to. Links work while the tag is among the newest 5. |
 | Repos | **One shared repo** (`itk-dev/visual-regression`) for tooling and the overview | One place to maintain and document; projects only add specs and a caller workflow. |
 | Tooling versions | **Three-number versions** (`1.2.0`), projects pin **exactly**; Dependabot proposes upgrades | The baseline and the release branch are screenshotted with identical tooling, so there are no false diffs. |
@@ -50,12 +50,12 @@ itk-dev/visual-regression
 │  ├─ playwright.config.ts          # viewports (desktop, mobile)
 │  └─ package.json                  # pins @playwright/test, the same version as the Docker image
 ├─ site/                            # the overview build (plain PHP + Twig)
-│  ├─ composer.json                 # twig/twig, symfony/http-client (standalone component),
-│  │                                # itk-dev/itkaarhus-design-system (VCS repo, ^0.4)
+│  ├─ composer.json                 # twig/twig, symfony/http-client (standalone component)
 │  ├─ bin/build.php                 # entry point: fetch, convert, render
 │  ├─ src/                          # small classes: ProjectList, SnapshotFetcher, Renderer
 │  ├─ templates/                    # Twig: base, index, comparison, gallery, history
-│  └─ public-assets/slider.js       # old/new slider (a few lines of plain JS)
+│  └─ public-assets/                # slider.js (old/new slider), site.css and
+│                                   # design-system/ (copied ITK Aarhus design system files)
 ├─ projects.json                    # the projects shown on the overview
 ├─ examples/                        # copy-ready files for projects (same paths as in a project)
 │  ├─ .github/workflows/visual.yml  # caller workflow
@@ -628,9 +628,12 @@ Build steps (in `build.php`):
      zip (its `screenshots/`).
    - The cache is only an optimisation. The build is stateless and can
      recreate everything from the projects' assets.
-5. **Render the Twig templates** to static HTML (see 2.2). Copy in the
-   design system's `tokens.css`, `components.css`, `lucide-sprite.svg` and
-   emblem from `vendor/itk-dev/itkaarhus-design-system/assets/`. Publish all
+5. **Render the Twig templates** to static HTML (see 2.2). Copy in
+   `site/public-assets/`, which holds the design system's `tokens.css`,
+   `components.css` and emblems. **Decided:** these files are copied into the
+   repo from a design system release (version noted in
+   `design-system/README.md`), not installed with Composer; updating is a
+   manual copy. Publish all
    manifests as JSON too.
 6. **Skip the deploy** on scheduled runs where no asset changed. **Decided:**
    a push or manual run always deploys, since a push may change only
@@ -765,9 +768,10 @@ These were considered and rejected. Don't reintroduce them without asking the us
 | Assets on each project's real GitHub Releases | It clutters release pages, and branches have no releases. One `visual-snapshots` pre-release is used instead. |
 | Individual PNG assets instead of zips | Dozens of files per release. Zips keep it to one asset per snapshot. |
 | Diffing in the overview (Imagick, GD loops, Node) | Playwright already diffs well (pixelmatch). Doing it in the project keeps the overview free of image processing. |
+| The design system as a Composer dependency (VCS repo) | Only a few CSS and SVG files are used. Copying them keeps the build free of a GitHub-hosted package; updates are a manual copy. |
 | Symfony for the overview | There's no server, so a framework adds nothing. Plain PHP + Twig is enough. |
 | A hosted overview app (Symfony on a server) | Needs hosting, operations, auth and secrets. It's only worth it for permanent links or private repos, which are out of scope. |
-| Node/JS templates for the overview | The team prefers PHP + Twig, and the design system is a Composer package. |
+| Node/JS templates for the overview | The team prefers PHP + Twig. |
 | A separate tooling repo | One shared repo is simpler to maintain and document. |
 | `@main` or moving major tags (`@1`) for the tooling | Screenshots must use identical tooling for baseline and head. Exact pins plus Dependabot (only the pilot may use `@main`). |
 | An npm package for `snap()` | A second version to keep in step with the workflow tag. A tsconfig path alias plus a local task are used instead. |

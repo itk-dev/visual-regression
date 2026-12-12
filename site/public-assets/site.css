@@ -1,5 +1,5 @@
 /* Page layout for the overview. Colours, type and components come from the
-   ITK Aarhus design system (tokens.css, components.css). */
+   ITK Aarhus design system (design-system/tokens.css, components.css). */
 body { background: var(--itkaarhus-bg); color: var(--itkaarhus-text); }
 
 .vr-header { border-bottom: 1px solid var(--itkaarhus-border); padding: var(--itkaarhus-space-4) var(--itkaarhus-space-6); }

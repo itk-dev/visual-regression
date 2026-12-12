@@ -10,25 +10,18 @@ use Twig\Loader\FilesystemLoader;
 use Twig\TwigFunction;
 
 /**
- * Renders the static site: Twig pages, the converted images and the design
- * system assets. All links are relative, so the site works under any path.
+ * Renders the static site: Twig pages, the converted images and the assets
+ * (including the copied design system). All links are relative, so the site
+ * works under any path.
  */
 final class Renderer
 {
-    private const array DESIGN_SYSTEM_ASSETS = [
-        'tokens.css',
-        'components.css',
-        'lucide-sprite.svg',
-        'logos/aak-emblem.svg',
-        'logos/aak-emblem-hvid.svg',
-    ];
-
     private const array STATUS_ORDER = ['changed' => 0, 'added' => 1, 'removed' => 2, 'unchanged' => 3];
 
     private readonly Environment $twig;
 
     /**
-     * @param string $siteDir   the site/ directory (templates, public assets, vendor)
+     * @param string $siteDir   the site/ directory (templates, public assets)
      * @param string $outputDir where to write the site; emptied by build()
      * @param string $siteRepo  this repo, "owner/repo", for the refresh links
      */
@@ -230,16 +223,11 @@ final class Renderer
     }
 
     /**
-     * Copies the design system's CSS, icon sprite and emblems and the site's
-     * own assets to assets/.
+     * Copies public-assets/ (the site's own CSS and JS and the design
+     * system's CSS and emblems) to assets/.
      */
     private function copyAssets(): void
     {
-        $designSystem = $this->siteDir.'/vendor/itk-dev/itkaarhus-design-system/assets';
-        foreach (self::DESIGN_SYSTEM_ASSETS as $file) {
-            @mkdir(dirname($this->outputDir.'/assets/'.$file), recursive: true);
-            copy($designSystem.'/'.$file, $this->outputDir.'/assets/'.$file);
-        }
         Files::copyDir($this->siteDir.'/public-assets', $this->outputDir.'/assets');
     }
 }

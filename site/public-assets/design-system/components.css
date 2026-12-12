@@ -1,0 +1,223 @@
+/* =============================================================
+   ITK Aarhus Design System — Components
+   Namespaced .itkaarhus-* component classes. Requires tokens.css
+   (the --itkaarhus-* custom properties) to be loaded first.
+   Every theme-dependent colour comes from a semantic token, so the
+   components follow data-theme (light / dark / auto) without overrides.
+   ============================================================= */
+
+/* -- Theme visibility --------------------------------------- */
+/* Show an element in one theme only — for assets CSS cannot recolour, such as
+   swapping the dark logo for its white (-hvid) variant on dark surfaces:
+     <img class="itkaarhus-light-only" src="…/aak-emblem.svg" alt="Aarhus Kommune">
+     <img class="itkaarhus-dark-only"  src="…/aak-emblem-hvid.svg" alt="Aarhus Kommune">
+   Light covers no data-theme, data-theme="light" and "auto" with a light
+   preference; dark covers data-theme="dark" and "auto" with a dark preference. */
+:root:not([data-theme="dark"]):not([data-theme="auto"]) .itkaarhus-dark-only { display: none !important; }
+[data-theme="dark"] .itkaarhus-light-only { display: none !important; }
+@media not (prefers-color-scheme: dark) {
+  [data-theme="auto"] .itkaarhus-dark-only { display: none !important; }
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] .itkaarhus-light-only { display: none !important; }
+}
+
+/* -- Buttons ------------------------------------------------ */
+/* Also rendered as <a>: the label colour is restated on hover and the underline
+   removed, so the base `a` / `a:hover` rules in tokens.css never leak in. */
+.itkaarhus-btn {
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: inherit; font-weight: 600; font-size: 15px;
+  padding: 12px 20px; border-radius: var(--itkaarhus-radius-2); border: 1px solid transparent;
+  cursor: pointer; line-height: 1; letter-spacing: -0.005em;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.itkaarhus-btn:focus-visible { outline: none; box-shadow: var(--itkaarhus-focus); }
+.itkaarhus-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Primary — blue leads */
+.itkaarhus-btn--primary { background: var(--itkaarhus-primary); color: var(--itkaarhus-text-on-accent); }
+.itkaarhus-btn--primary:hover:not(:disabled), .itkaarhus-btn--primary.is-hover { background: var(--itkaarhus-primary-hover); color: var(--itkaarhus-text-on-accent); }
+/* Secondary — neutral outline. The hover border (gray-500) reads in both themes. */
+.itkaarhus-btn--secondary { background: var(--itkaarhus-bg-raised); color: var(--itkaarhus-text); border-color: var(--itkaarhus-border-strong); }
+.itkaarhus-btn--secondary:hover:not(:disabled), .itkaarhus-btn--secondary.is-hover { border-color: var(--itkaarhus-gray-500); background: var(--itkaarhus-bg-muted); color: var(--itkaarhus-text); }
+/* Danger — destructive only, used rarely */
+.itkaarhus-btn--danger { background: var(--itkaarhus-danger); color: var(--itkaarhus-text-on-accent); }
+.itkaarhus-btn--danger:hover:not(:disabled), .itkaarhus-btn--danger.is-hover { background: var(--itkaarhus-danger-hover); color: var(--itkaarhus-text-on-accent); }
+.itkaarhus-btn--sm { padding: 8px 14px; font-size: 13px; }
+.itkaarhus-btn--lg { padding: 16px 28px; font-size: 17px; }
+
+/* Link — low-emphasis action. A real anchor, underlined, with a clear focus ring,
+   rather than a borderless button whose tabbable area is ambiguous. */
+.itkaarhus-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: inherit; font-weight: 600; font-size: 15px;
+  color: var(--itkaarhus-primary); text-decoration: underline;
+  text-underline-offset: 2px; text-decoration-thickness: 1px;
+  border-radius: var(--itkaarhus-radius-1); cursor: pointer;
+}
+.itkaarhus-link:hover { color: var(--itkaarhus-primary-hover); }
+.itkaarhus-link:focus-visible { outline: none; box-shadow: var(--itkaarhus-focus); }
+
+/* -- Tags / status badges ----------------------------------- */
+/* One component for category tags and status. Every role is a soft
+   surface with its -soft-text — an AA-contrast pairing in both themes. */
+.itkaarhus-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--itkaarhus-radius-pill); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+/* Optional leading dot (status use); omit for plain category/metadata tags. */
+.itkaarhus-tag--dot::before { content:""; width:6px; height:6px; border-radius:50%; background: currentColor; opacity:.8; }
+.itkaarhus-tag--neutral   { background: var(--itkaarhus-neutral-soft);   color: var(--itkaarhus-neutral-soft-text); }
+.itkaarhus-tag--primary   { background: var(--itkaarhus-primary-soft);   color: var(--itkaarhus-primary-soft-text); }
+.itkaarhus-tag--info      { background: var(--itkaarhus-info-soft);      color: var(--itkaarhus-info-soft-text); }
+.itkaarhus-tag--success   { background: var(--itkaarhus-success-soft);   color: var(--itkaarhus-success-soft-text); }
+.itkaarhus-tag--warning   { background: var(--itkaarhus-warning-soft);   color: var(--itkaarhus-warning-soft-text); }
+.itkaarhus-tag--danger    { background: var(--itkaarhus-danger-soft);    color: var(--itkaarhus-danger-soft-text); }
+.itkaarhus-tag--secondary { background: var(--itkaarhus-secondary-soft); color: var(--itkaarhus-secondary-soft-text); }
+
+/* -- Input -------------------------------------------------- */
+.itkaarhus-field { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+.itkaarhus-field label { font-size: 13px; font-weight: 500; color: var(--itkaarhus-text-label); }
+.itkaarhus-field input, .itkaarhus-field select, .itkaarhus-field textarea {
+  font-family: inherit; font-size: 15px; padding: 11px 14px;
+  border: 1px solid var(--itkaarhus-border-strong); border-radius: var(--itkaarhus-radius-2);
+  background: var(--itkaarhus-bg-raised); color: var(--itkaarhus-text); outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.itkaarhus-field input:focus, .itkaarhus-field select:focus { border-color: var(--itkaarhus-primary); box-shadow: var(--itkaarhus-focus); }
+.itkaarhus-field .help { font-size: 12px; color: var(--itkaarhus-text-subtle); }
+
+/* Custom select — hide native caret, draw our own with comfortable right spacing */
+.itkaarhus-select { position: relative; }
+.itkaarhus-select select {
+  width: 100%; appearance: none; -webkit-appearance: none; -moz-appearance: none;
+  padding-right: 40px; /* room for the caret so text never collides with it */
+}
+.itkaarhus-select::-ms-expand { display: none; }
+.itkaarhus-select .caret {
+  position: absolute; top: 50%; right: 14px; transform: translateY(-50%);
+  width: 18px; height: 18px; color: var(--itkaarhus-text-subtle); pointer-events: none;
+}
+
+/* Checkbox & radio — native control, brand accent */
+.itkaarhus-choice-group { display: flex; flex-direction: column; gap: 12px; }
+.itkaarhus-choice { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--itkaarhus-text); cursor: pointer; }
+.itkaarhus-choice input { width: 18px; height: 18px; margin: 0; accent-color: var(--itkaarhus-primary); cursor: pointer; }
+.itkaarhus-choice input:focus-visible { outline: none; box-shadow: var(--itkaarhus-focus); border-radius: 4px; }
+.itkaarhus-choice input:disabled { cursor: not-allowed; }
+.itkaarhus-choice input:disabled + span { color: var(--itkaarhus-text-disabled); }
+
+/* Toggle — checkbox styled as a switch */
+.itkaarhus-toggle { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--itkaarhus-text); cursor: pointer; }
+.itkaarhus-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.itkaarhus-toggle .track {
+  position: relative; flex: none; width: 40px; height: 22px; border-radius: var(--itkaarhus-radius-pill);
+  background: var(--itkaarhus-border-strong); transition: background .15s;
+}
+.itkaarhus-toggle .track::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 50%; background: var(--itkaarhus-white); box-shadow: var(--itkaarhus-shadow-1); transition: transform .15s;
+}
+.itkaarhus-toggle input:checked + .track { background: var(--itkaarhus-primary); }
+/* On the accent fill the thumb takes the on-accent colour, so it keeps contrast in dark. */
+.itkaarhus-toggle input:checked + .track::after { transform: translateX(18px); background: var(--itkaarhus-text-on-accent); }
+.itkaarhus-toggle input:focus-visible + .track { box-shadow: var(--itkaarhus-focus); }
+.itkaarhus-toggle input:disabled + .track { opacity: .5; }
+.itkaarhus-toggle input:disabled ~ .toggle-label { color: var(--itkaarhus-text-disabled); }
+.itkaarhus-toggle input:disabled { cursor: not-allowed; }
+
+/* -- Card --------------------------------------------------- */
+.itkaarhus-card { background: var(--itkaarhus-bg-raised); border: 1px solid var(--itkaarhus-border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+/* Media placeholder — a flat brand fill, the same in both themes. */
+.itkaarhus-card__image { aspect-ratio: 16/9; background: var(--itkaarhus-blue-500); position: relative; overflow: hidden; }
+.itkaarhus-card__body { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.itkaarhus-card__kicker { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--itkaarhus-primary); font-weight: 600; }
+.itkaarhus-card__title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0; color: var(--itkaarhus-text); }
+.itkaarhus-card__excerpt { font-size: 14px; color: var(--itkaarhus-text-muted); margin: 0; line-height: 1.55; }
+.itkaarhus-card__foot { margin-top: auto; font-size: 12px; color: var(--itkaarhus-text-subtle); font-family: var(--itkaarhus-font-sans); padding-top: 12px; display: flex; justify-content: space-between; }
+
+/* -- Alert / Callout --------------------------------------- */
+/* The tinted backgrounds are low-alpha washes of the base hue, so they sit
+   on whichever surface is underneath in either theme. */
+.itkaarhus-callout { display: flex; gap: 14px; padding: 16px 20px; border-radius: 8px; border-left: 4px solid; font-size: 14px; line-height: 1.55; }
+.itkaarhus-callout strong { display: block; font-weight: 600; margin-bottom: 2px; color: var(--itkaarhus-text); font-size: 15px; }
+.itkaarhus-callout--info { background: rgba(0,165,205,0.08); border-color: var(--itkaarhus-info); color: var(--itkaarhus-text-muted); }
+.itkaarhus-callout--success { background: rgba(0,141,61,0.07); border-color: var(--itkaarhus-success); color: var(--itkaarhus-text-muted); }
+.itkaarhus-callout--warn { background: rgba(204,31,51,0.07); border-color: var(--itkaarhus-danger); color: var(--itkaarhus-text-muted); }
+.itkaarhus-callout .ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--itkaarhus-text-on-accent); font-weight: 700; font-size: 13px; margin-top: 1px; }
+.itkaarhus-callout .ic svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.itkaarhus-callout--info .ic { background: var(--itkaarhus-info); }
+.itkaarhus-callout--success .ic { background: var(--itkaarhus-success); }
+.itkaarhus-callout--warn .ic { background: var(--itkaarhus-danger); }
+
+/* -- Stat --------------------------------------------------- */
+.itkaarhus-stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; background: var(--itkaarhus-border); border-radius: 10px; overflow: hidden; border: 1px solid var(--itkaarhus-border); }
+.itkaarhus-stat { background: var(--itkaarhus-bg-raised); padding: 24px 20px; display: flex; flex-direction: column; gap: 6px; }
+.itkaarhus-stat .n { font-size: 40px; font-weight: 700; letter-spacing: -0.03em; color: var(--itkaarhus-primary); line-height: 1; font-variant-numeric: tabular-nums; }
+.itkaarhus-stat .l { font-size: 13px; color: var(--itkaarhus-text-subtle); }
+.itkaarhus-stat--danger .n { color: var(--itkaarhus-danger); }
+.itkaarhus-stat--success .n { color: var(--itkaarhus-success); }
+.itkaarhus-stat--info .n { color: var(--itkaarhus-info); }
+
+/* -- Breadcrumb -------------------------------------------- */
+.itkaarhus-breadcrumb { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--itkaarhus-text-subtle); }
+.itkaarhus-breadcrumb a { color: var(--itkaarhus-text-subtle); text-decoration: none; }
+.itkaarhus-breadcrumb a:hover { color: var(--itkaarhus-primary); }
+.itkaarhus-breadcrumb .sep { color: var(--itkaarhus-border-strong); }
+.itkaarhus-breadcrumb .cur { color: var(--itkaarhus-text); font-weight: 500; }
+
+/* -- KPI cards ---------------------------------------------- */
+.itkaarhus-kpi-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:16px; }
+.itkaarhus-kpi { background: var(--itkaarhus-bg-raised); border:1px solid var(--itkaarhus-border); border-radius:10px; padding:24px; display:flex; flex-direction:column; gap:8px; }
+.itkaarhus-kpi .l { font-size:12px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase; color: var(--itkaarhus-text-subtle); }
+.itkaarhus-kpi .v { font-family: var(--itkaarhus-font-serif); font-weight:500; font-size:36px; line-height:1; color: var(--itkaarhus-text); font-variant-numeric: lining-nums tabular-nums; }
+.itkaarhus-kpi .v.ok { color: var(--itkaarhus-success-text); }
+.itkaarhus-kpi .v.warn { color: var(--itkaarhus-warning-text); }
+.itkaarhus-kpi .v.danger { color: var(--itkaarhus-danger-text); }
+
+/* -- Data table with expandable row -------------------------- */
+.itkaarhus-table { width:100%; border-collapse:collapse; font-size:14px; }
+.itkaarhus-table th { background: var(--itkaarhus-bg-muted); padding:10px 14px; text-align:left; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color: var(--itkaarhus-text-subtle); border-bottom:1px solid var(--itkaarhus-border); }
+.itkaarhus-table td { padding:10px 14px; border-bottom:1px solid var(--itkaarhus-border-subtle); }
+.itkaarhus-table .toggle { display:inline-flex; align-items:center; gap:8px; background:none; border:none; font:inherit; cursor:pointer; padding:0; color: var(--itkaarhus-text); }
+.itkaarhus-table .chev { width:14px; height:14px; color: var(--itkaarhus-text-subtle); transition: transform .2s ease; }
+.itkaarhus-table .toggle.open .chev { transform: rotate(180deg); }
+.itkaarhus-table .detail td { background: var(--itkaarhus-bg-muted); font-size:13px; color: var(--itkaarhus-text-muted); }
+.itkaarhus-table .calc { display:inline-block; padding:5px 8px; background: var(--itkaarhus-primary-soft); color: var(--itkaarhus-primary); font-weight:600; border-radius: var(--itkaarhus-radius-1); }
+
+/* -- Timeline ------------------------------------------------ */
+.itkaarhus-timeline { display:grid; gap:12px; }
+.itkaarhus-timeline__entry { display:grid; grid-template-columns:32px 1fr; gap:12px; position:relative; }
+.itkaarhus-timeline__entry::before { content:""; position:absolute; left:15px; top:32px; bottom:-12px; width:1px; background: var(--itkaarhus-border); }
+.itkaarhus-timeline__entry:last-child::before { display:none; }
+.itkaarhus-timeline__dot { width:32px; height:32px; border-radius:50%; background: var(--itkaarhus-success-soft); color: var(--itkaarhus-success-soft-text); border:1px solid var(--itkaarhus-success-soft); display:inline-flex; align-items:center; justify-content:center; z-index:1; }
+.itkaarhus-timeline__entry .summary { font-weight:500; color: var(--itkaarhus-text); margin:0; }
+.itkaarhus-timeline__entry .when { display:block; margin-top:2px; font-size:12px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color: var(--itkaarhus-text-subtle); }
+
+/* -- Heatmap — CSS grid, blue-scale intensity (no library) ---- */
+.itkaarhus-heatmap { display:grid; grid-template-columns: 84px repeat(5, 1fr); gap:6px; }
+.itkaarhus-heatmap__corner { }
+.itkaarhus-heatmap__col { font-size:12px; font-weight:600; color: var(--itkaarhus-text-subtle); text-align:center; align-self:end; padding-bottom:4px; }
+.itkaarhus-heatmap__row { font-size:13px; font-weight:500; color: var(--itkaarhus-text-muted); display:flex; align-items:center; }
+.itkaarhus-heatmap__cell { height:44px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; font-variant-numeric: tabular-nums; }
+/* Intensity steps from the --itkaarhus-heatmap-* ramp; 0 is a neutral tint */
+.itkaarhus-heatmap__cell[data-v="0"] { background: var(--itkaarhus-heatmap-0); color: var(--itkaarhus-heatmap-0-text); }
+.itkaarhus-heatmap__cell[data-v="1"] { background: var(--itkaarhus-heatmap-1); color: var(--itkaarhus-heatmap-1-text); }
+.itkaarhus-heatmap__cell[data-v="2"] { background: var(--itkaarhus-heatmap-2); color: var(--itkaarhus-heatmap-2-text); }
+.itkaarhus-heatmap__cell[data-v="3"] { background: var(--itkaarhus-heatmap-3); color: var(--itkaarhus-heatmap-3-text); }
+.itkaarhus-heatmap__cell[data-v="4"] { background: var(--itkaarhus-heatmap-4); color: var(--itkaarhus-heatmap-4-text); }
+.itkaarhus-heatmap__cell[data-v="5"] { background: var(--itkaarhus-heatmap-5); color: var(--itkaarhus-heatmap-5-text); }
+
+/* -- Progress / meter bars ----------------------------------- */
+.itkaarhus-meters { display:grid; gap:16px; }
+.itkaarhus-meter { display:grid; grid-template-columns: 200px 1fr 48px; align-items:center; gap:16px; }
+.itkaarhus-meter__label { font-size:14px; color: var(--itkaarhus-text-muted); }
+.itkaarhus-meter__track { height:8px; border-radius: var(--itkaarhus-radius-pill); background: var(--itkaarhus-neutral-soft); overflow:hidden; }
+.itkaarhus-meter__track i { display:block; height:100%; border-radius: var(--itkaarhus-radius-pill); background: var(--itkaarhus-primary); }
+.itkaarhus-meter__track i.is-success { background: var(--itkaarhus-success); }
+.itkaarhus-meter__track i.is-warning { background: var(--itkaarhus-warning); }
+.itkaarhus-meter__val { font-size:13px; font-weight:600; color: var(--itkaarhus-text-muted); text-align:right; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .itkaarhus-meter { grid-template-columns: 1fr; gap:6px; }
+  .itkaarhus-meter__val { text-align:left; }
+  .itkaarhus-heatmap { grid-template-columns: 64px repeat(5, 1fr); }
+}

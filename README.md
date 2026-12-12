@@ -307,6 +307,9 @@ The script writes the version into `TOOLING_REF` in `snapshot.yml` and into
   project's snapshots instead of using the cache.
 - `keepalive.yml` re-enables the scheduled workflows monthly, since GitHub
   disables schedules after 60 days without activity.
+- The overview's look comes from the ITK Aarhus design system, whose CSS and
+  emblems are copied into `site/public-assets/design-system/`. Its
+  `README.md` says which version and how to update.
 
 Preview the overview locally from zips on disk
 (`<dir>/<owner>/<repo>/vr--*.zip`), or from GitHub without `--local`:

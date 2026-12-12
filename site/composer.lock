@@ -4,40 +4,8 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a16f87c2ef7a1964b90a1e1fc2468dd7",
+    "content-hash": "11743e90d4b4422676323f5c005ef6d0",
     "packages": [
-        {
-            "name": "itk-dev/itkaarhus-design-system",
-            "version": "0.7.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/itk-dev/itkaarhus-design-system.git",
-                "reference": "affd377a3ea122b43ebc1d455233572beac3d418"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/itk-dev/itkaarhus-design-system/zipball/affd377a3ea122b43ebc1d455233572beac3d418",
-                "reference": "affd377a3ea122b43ebc1d455233572beac3d418",
-                "shasum": ""
-            },
-            "type": "library",
-            "license": [
-                "MIT"
-            ],
-            "description": "ITK Aarhus design system — assets-only package shipping the design tokens (tokens.css), namespaced component styles (components.css) and the Lucide icon sprite under assets/.",
-            "homepage": "https://itk-dev.github.io/itkaarhus-design-system/",
-            "keywords": [
-                "aarhus-kommune",
-                "css",
-                "design-system",
-                "design-tokens"
-            ],
-            "support": {
-                "issues": "https://github.com/itk-dev/itkaarhus-design-system/issues",
-                "source": "https://github.com/itk-dev/itkaarhus-design-system"
-            },
-            "time": "2026-11-19T10:09:50+00:00"
-        },
         {
             "name": "psr/container",
             "version": "2.0.2",
