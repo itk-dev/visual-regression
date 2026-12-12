@@ -40,13 +40,9 @@ jobs:
       # PHP runs in ITK's image through docker-compose.yml, as in the Drupal
       # site.yaml template from itk-dev/devops_itkdev-docker.
       - name: Install dependencies
-        env:
-          # Lets Composer download package archives from GitHub without hitting rate limits.
-          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: |
           docker compose pull --quiet
-          docker compose run --rm --env COMPOSER_AUTH phpfpm \
-            composer install --working-dir=site --no-dev --no-interaction --no-progress
+          docker compose run --rm phpfpm composer install --working-dir=site --no-dev --no-interaction --no-progress
 
       # Only an optimisation: the build is stateless and can recreate
       # everything from the projects' assets.
