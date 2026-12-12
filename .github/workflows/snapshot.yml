@@ -28,7 +28,7 @@ env:
 
 jobs:
   resolve:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions: {}
     outputs:
       kind: ${{ steps.resolve.outputs.kind }}
@@ -55,7 +55,7 @@ jobs:
   snapshot:
     needs: resolve
     if: needs.resolve.outputs.version != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     concurrency:

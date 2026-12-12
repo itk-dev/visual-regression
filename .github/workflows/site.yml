@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     env:
       # Runs PHP as the runner user, so the files it writes stay accessible.
       COMPOSE_USER: runner
