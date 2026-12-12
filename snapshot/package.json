@@ -1,0 +1,12 @@
+{
+  "name": "visual-regression-snapshot",
+  "private": true,
+  "description": "Screenshot and compare tooling run by the itk-dev/visual-regression snapshot workflow",
+  "license": "MIT",
+  "visualRegression": {
+    "threshold": 0.2
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

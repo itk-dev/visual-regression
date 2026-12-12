@@ -1,0 +1,6 @@
+{
+  "pages": [
+    { "name": "frontpage", "path": "/" },
+    { "name": "frontpage-footer", "path": "/", "selector": "footer" }
+  ]
+}
