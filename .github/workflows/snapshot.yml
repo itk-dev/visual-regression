@@ -68,13 +68,13 @@ jobs:
       VERSION: ${{ needs.resolve.outputs.version }}
     steps:
       - name: Check out the project
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Check out the tooling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7
         with:
           repository: itk-dev/visual-regression
           ref: ${{ env.TOOLING_REF }}
@@ -112,7 +112,7 @@ jobs:
           echo "BASELINE_ZIP=$RUNNER_TEMP/vr--tag--$baseline.zip" >> "$GITHUB_ENV"
 
       - name: Install Task
-        uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
+        uses: arduino/setup-task@v3.0.0
         with:
           repo-token: ${{ github.token }}
 

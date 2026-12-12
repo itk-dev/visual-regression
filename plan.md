@@ -711,7 +711,8 @@ URL scheme (static files, so every comparison has a stable link):
 - [ ] Ref names reach scripts via `env` and are validated against the version regex
       (no `${{ }}` inside `run:` blocks).
 - [ ] Only the snapshot job gets `contents: write`, and it gets no other secrets.
-- [ ] Third-party actions are pinned to commit SHAs. Projects pin the shared
+- [ ] Actions are referenced by version tag (e.g. `actions/checkout@v7`), as
+      in ITK's other workflows; not by commit SHA. Projects pin the shared
       workflow to an exact version, never `@main` (except during the pilot).
 - [ ] Only trusted maintainers can push tags to the shared repo, since a tag is
       what projects run with write access.
