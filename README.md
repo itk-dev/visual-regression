@@ -4,8 +4,15 @@ Shows what will visually change on a site when its upcoming release goes out.
 
 Each open `release/X.Y.Z` branch of a participating project is screenshotted
 with Playwright and compared with the previous release tag (e.g.
-`release/1.2.3` against `1.2.2`). The overview on GitHub Pages lists every
-project, the comparison and the changed images.
+`release/1.2.3` against `1.2.2`). The overview on GitHub Pages shows the
+comparison and the changed images for each project.
+
+**Only the projects listed in [`projects.json`](projects.json) are checked and
+shown.** The overview reads nothing else: it doesn't search GitHub for repos
+that use the workflow. A project that runs the workflow but isn't listed
+still stores its snapshots on its own `visual-snapshots` pre-release, but it
+doesn't appear on the overview. Adding or removing a project is a reviewed
+PR to `projects.json`.
 
 ```
 project push to release/** or a tag
@@ -15,16 +22,19 @@ project push to release/** or a tag
             → vr--<kind>--<version>.zip on the project's "visual-snapshots" pre-release
 
 this repo, every 30 minutes
-  └─ site.yml: download the zips of every project in projects.json → static site on Pages
+  └─ site.yml: for each project in projects.json (and only those), download its zips
+               → static site on Pages
 ```
 
 - `snapshot/`: the tooling that runs in each project's workflow, and locally.
 - `site/`: the overview build (plain PHP + Twig, ITK Aarhus design system).
 - `examples/`: files a project copies, at the paths they have in a project.
-- `projects.json`: the projects shown on the overview.
+- `projects.json`: the only projects the overview checks and shows.
 - `plan.md`: the design, its decisions and the rejected alternatives.
 
-Only **public repos** take part. Nothing needs secrets or tokens.
+Only **public repos** take part: a listed repo that isn't public is shown as
+"skipped (not public)" and nothing of it is published. No secrets need to be
+set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
 
 ## Adding a project
 
@@ -57,7 +67,9 @@ Only **public repos** take part. Nothing needs secrets or tokens.
    *Visual regression* workflow manually (Actions → Run workflow) with the
    latest tag, e.g. `1.2.2`. Until a tag has a snapshot, every screenshot shows
    as new.
-8. **Add the project to the overview** with a PR to this repo:
+8. **Add the project to `projects.json`** with a PR to this repo. Until it's
+   listed there, the overview ignores the project, even though its snapshots
+   are already being taken:
 
    ```json
    { "projects": [{ "repo": "itk-dev/my-project", "name": "My project" }] }
