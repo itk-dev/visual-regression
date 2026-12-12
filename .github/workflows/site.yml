@@ -1,0 +1,60 @@
+# Builds the overview from every listed project's visual-snapshots assets
+# and deploys it to GitHub Pages.
+name: Overview site
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  push:
+    branches: [main]
+    paths: ['projects.json', 'site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+    inputs:
+      project:
+        description: owner/repo to re-download (empty = use the cache for all)
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        env:
+          # Lets Composer fetch the design system from GitHub without hitting rate limits.
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          php-version: '8.3'
+          extensions: gd, zip
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --working-directory=site --no-dev --no-interaction --no-progress
+
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PROJECT: ${{ inputs.project }}
+        run: php site/bin/build.php ${PROJECT:+"--project=$PROJECT"}
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/build
+
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,33 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% set manifest = snapshot.manifest %}
+
+{% block title %}{{ snapshot.label }} · {{ project.name }} · {% endblock %}
+
+{% block content %}
+  {{ ui.breadcrumb(root, {(project.name): project.slug, (snapshot.label): ''}) }}
+  <h1>{{ snapshot.label }}</h1>
+  <p class="vr-lead">
+    {{ manifest.summary.total }} screenshots · captured {{ manifest.capturedAt|date('Y-m-d H:i') }}
+    {%- if manifest.data.head.sha %} · <a href="https://github.com/{{ project.repo }}/commit/{{ manifest.data.head.sha }}">{{ manifest.data.head.sha }}</a>{% endif %}
+    {%- if manifest.baselineRef %} · <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">changes since {{ manifest.baselineRef }}</a>{% endif %}
+  </p>
+
+  {% for user, names in groups %}
+    <section id="user-{{ user }}">
+      <h2>{{ ui.user_label(user) }}</h2>
+      {% for name, shots in names %}
+        <h3>{{ name }}</h3>
+        <div class="vr-images">
+          {% for shot in shots %}
+            <figure>
+              <figcaption>{{ shot.viewport }}</figcaption>
+              <a href="{{ root }}{{ shot.url }}"><img src="{{ root }}{{ shot.url }}" alt="{{ name }}, {{ shot.viewport }}" loading="lazy"></a>
+            </figure>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endfor %}
+{% endblock %}

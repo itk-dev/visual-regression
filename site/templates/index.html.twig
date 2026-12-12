@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block content %}
+  <h1>Visual regression</h1>
+  <p class="vr-lead">What will visually change when each project's open release goes out, compared with its previous release.</p>
+
+  {% if projects is empty %}
+    <p>No projects yet. Add one to <code>projects.json</code>.</p>
+  {% else %}
+    <div class="vr-table-wrap">
+      <table class="itkaarhus-table">
+        <thead>
+          <tr><th>Project</th><th>Release</th><th>Compared with</th><th>Captured</th><th>Screenshots</th><th>Changes</th><th><span class="vr-visually-hidden">Refresh</span></th></tr>
+        </thead>
+        <tbody>
+          {% for project in projects %}
+            {% set refresh %}
+              <a class="vr-refresh" href="{{ refresh_url }}" title="Run the overview workflow with project {{ project.repo }} (write access needed)" aria-label="Refresh {{ project.name }}">↻</a>
+            {% endset %}
+            {% if project.problem %}
+              <tr><td>{{ project.name }}</td><td colspan="5" class="vr-muted">{{ project.problem }}</td><td>{{ refresh }}</td></tr>
+            {% elseif project.releases is empty %}
+              {% set latest = project.tags|first %}
+              <tr>
+                <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
+                <td class="vr-muted">No open release</td>
+                <td>{{ latest ? 'latest: ' ~ latest.label : '–' }}</td>
+                <td>{{ latest ? latest.manifest.capturedAt|date('Y-m-d H:i') : '–' }}</td>
+                <td>{% if latest %}<a href="{{ project.slug }}/{{ latest.id }}/">{{ latest.manifest.summary.total }} →</a>{% else %}–{% endif %}</td>
+                <td>–</td>
+                <td>{{ refresh }}</td>
+              </tr>
+            {% else %}
+              {% for release in project.releases %}
+                {% set summary = release.manifest.summary %}
+                <tr>
+                  <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
+                  <td>{{ release.label }}</td>
+                  <td>{{ release.manifest.baselineRef ?? 'no baseline' }}</td>
+                  <td>{{ release.manifest.capturedAt|date('Y-m-d H:i') }}</td>
+                  <td><a href="{{ project.slug }}/{{ release.id }}/">{{ summary.total }} →</a></td>
+                  <td>
+                    {% if release.manifest.baselineRef %}
+                      <a href="{{ comparison_path(project, release) }}/">{{ ui.changes(summary) }} →</a>
+                    {% else %}–{% endif %}
+                  </td>
+                  <td>{{ refresh }}</td>
+                </tr>
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% endblock %}

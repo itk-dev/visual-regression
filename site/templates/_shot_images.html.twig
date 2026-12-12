@@ -1,0 +1,16 @@
+<div class="vr-images">
+  {% for label, url in {Old: shot.old, New: shot.new, Diff: shot.diff_image} %}
+    {% if (label == 'Old' and shot.status in ['changed', 'removed'])
+       or (label == 'New' and shot.status in ['changed', 'added'])
+       or (label == 'Diff' and shot.status == 'changed') %}
+      <figure>
+        <figcaption>{{ label }}</figcaption>
+        {% if url %}
+          <a href="{{ root }}{{ url }}"><img src="{{ root }}{{ url }}" alt="{{ label }}: {{ shot.name }}, {{ shot.viewport }}" loading="lazy"></a>
+        {% else %}
+          <p class="vr-muted">Not available</p>
+        {% endif %}
+      </figure>
+    {% endif %}
+  {% endfor %}
+</div>

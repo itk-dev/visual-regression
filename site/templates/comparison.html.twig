@@ -1,0 +1,51 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% set head = comparison.head %}
+{% set manifest = head.manifest %}
+{% set title = head.label ~ ' vs ' ~ comparison.baseline_label %}
+
+{% block title %}{{ title }} · {{ project.name }} · {% endblock %}
+
+{% block content %}
+  {{ ui.breadcrumb(root, {(project.name): project.slug, (title): ''}) }}
+  <h1>{{ head.label }} <span class="vr-muted">compared with</span> {{ comparison.baseline_label }}</h1>
+  <p class="vr-lead">
+    {{ ui.changes(manifest.summary) }} · {{ manifest.summary.unchanged }} unchanged ·
+    captured {{ manifest.capturedAt|date('Y-m-d H:i') }} · tooling {{ manifest.data.tooling }} ·
+    <a href="{{ root }}{{ project.slug }}/{{ head.id }}/">all screenshots</a>
+  </p>
+
+  {% if comparison.baseline is null %}
+    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Old images aren't available</strong>The snapshot of {{ comparison.baseline_label }} has been pruned, so only new images and diffs are shown.</div></div>
+  {% endif %}
+  {% if manifest.data.specsFrom ?? false %}
+    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Specs from {{ manifest.data.specsFrom }}</strong>This ref had no tests/visual/, so the specs from {{ manifest.data.specsFrom }} were used.</div></div>
+  {% endif %}
+
+  {% if comparison.groups is empty %}
+    <p>No visual changes.</p>
+  {% endif %}
+
+  {% if comparison.groups|length > 1 %}
+    <nav class="vr-users" aria-label="Users">
+      {% for user in comparison.groups|keys %}<a class="itkaarhus-btn itkaarhus-btn--secondary itkaarhus-btn--sm" href="#user-{{ user }}">{{ ui.user_label(user) }}</a>{% endfor %}
+    </nav>
+  {% endif %}
+
+  {% for user, shots in comparison.groups %}
+    <section id="user-{{ user }}">
+      <h2>{{ ui.user_label(user) }}</h2>
+      {% for shot in shots %}
+        <article class="itkaarhus-card vr-shot">
+          <div class="itkaarhus-card__body">
+            <h3 class="vr-shot__title">{{ shot.name }} <span class="vr-muted">{{ shot.viewport }}</span> {{ ui.status(shot.status) }}
+              {% if shot.diffPercent is defined and shot.diffPercent is not null %}<span class="vr-muted">{{ shot.diffPercent }}% of pixels</span>{% endif %}
+            </h3>
+            {% include '_shot_images.html.twig' %}
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% endfor %}
+{% endblock %}

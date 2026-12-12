@@ -1,0 +1,25 @@
+{% macro status(status) -%}
+  {% set role = {changed: 'warning', added: 'info', removed: 'neutral', unchanged: 'success'}[status] %}
+  <span class="itkaarhus-tag itkaarhus-tag--{{ role }} itkaarhus-tag--dot">{{ status == 'added' ? 'new' : status }}</span>
+{%- endmacro %}
+
+{# "3 changed, 1 new" from a manifest summary. #}
+{% macro changes(summary) -%}
+  {% set parts = [] %}
+  {% if summary.changed %}{% set parts = parts|merge(['<strong>' ~ summary.changed ~ ' changed</strong>']) %}{% endif %}
+  {% if summary.added %}{% set parts = parts|merge([summary.added ~ ' new']) %}{% endif %}
+  {% if summary.removed %}{% set parts = parts|merge([summary.removed ~ ' removed']) %}{% endif %}
+  {{ parts ? parts|join(', ')|raw : 'No changes' }}
+{%- endmacro %}
+
+{% macro breadcrumb(root, items) -%}
+  <nav class="itkaarhus-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ root }}">Overview</a>
+    {% for label, href in items %}
+      <span class="sep">/</span>
+      {% if loop.last %}<span class="cur">{{ label }}</span>{% else %}<a href="{{ root }}{{ href }}/">{{ label }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+{%- endmacro %}
+
+{% macro user_label(user) %}{{ user == 'anonymous' ? 'Anonymous' : 'Logged in as ' ~ user }}{% endmacro %}

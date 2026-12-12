@@ -1,0 +1,20 @@
+{% import '_macros.html.twig' as ui %}
+<div class="vr-table-wrap">
+  <table class="itkaarhus-table">
+    <thead><tr><th>Version</th><th>Compared with</th><th>Captured</th><th>Changes</th></tr></thead>
+    <tbody>
+      {% for snapshot in snapshots %}
+        <tr>
+          <td><a href="{{ snapshot.id }}/">{{ snapshot.label }}</a></td>
+          <td>{{ snapshot.manifest.baselineRef ?? 'no baseline' }}</td>
+          <td>{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }}</td>
+          <td>
+            {% if snapshot.manifest.baselineRef %}
+              <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">{{ ui.changes(snapshot.manifest.summary) }} →</a>
+            {% else %}–{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

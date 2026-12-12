@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+
+{% block title %}{{ project.name }} · {% endblock %}
+
+{% block content %}
+  {{ ui.breadcrumb(root, {(project.name): project.slug}) }}
+  <h1>{{ project.name }}</h1>
+  <p class="vr-lead"><a href="https://github.com/{{ project.repo }}">{{ project.repo }}</a></p>
+
+  <h2>Open releases</h2>
+  {% if project.releases is empty %}
+    <p class="vr-muted">No open release branch.</p>
+  {% else %}
+    {% include '_comparisons.html.twig' with {snapshots: project.releases} %}
+  {% endif %}
+
+  <h2>Snapshots</h2>
+  <ul class="vr-list">
+    {% for snapshot in project.releases|merge(project.tags) %}
+      <li><a href="{{ snapshot.id }}/">{{ snapshot.label }}</a> <span class="vr-muted">{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }} · {{ snapshot.manifest.summary.total }} screenshots</span></li>
+    {% endfor %}
+  </ul>
+{% endblock %}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}Visual regression</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ root }}assets/tokens.css">
+  <link rel="stylesheet" href="{{ root }}assets/components.css">
+  <link rel="stylesheet" href="{{ root }}assets/site.css">
+</head>
+<body>
+  <header class="vr-header">
+    <a class="vr-brand" href="{{ root }}">
+      <img class="itkaarhus-light-only" src="{{ root }}assets/logos/aak-emblem.svg" alt="Aarhus Kommune" height="32">
+      <img class="itkaarhus-dark-only" src="{{ root }}assets/logos/aak-emblem-hvid.svg" alt="Aarhus Kommune" height="32">
+      <span>Visual regression</span>
+    </a>
+  </header>
+  <main class="vr-main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="vr-footer">
+    Built {{ 'now'|date('Y-m-d H:i') }} by <a href="https://github.com/itk-dev/visual-regression">itk-dev/visual-regression</a>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
