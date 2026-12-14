@@ -24,7 +24,7 @@ lists every project, the comparison, and the changed images.
 | Overview build | **Plain PHP + Twig** (standalone libraries, **no Symfony framework**) styled with the **ITK Aarhus design system**; no image diffing, only WebP conversion (GD) | The team's own language and templates; the design system is plain CSS, copied into the repo; with no server, a framework adds nothing. |
 | History | Each **tag snapshot is compared with the previous tag** when it's taken, so tag-to-tag history comes for free, each with a stable link | Older diffs can be linked to. Links work while the tag is among the newest 5. |
 | Repos | **One shared repo** (`itk-dev/visual-regression`) for tooling and the overview | One place to maintain and document; projects only add specs and a caller workflow. |
-| Tooling versions | **Three-number versions** (`1.2.0`), projects pin **exactly**; Dependabot proposes upgrades | The baseline and the release branch are screenshotted with identical tooling, so there are no false diffs. |
+| Tooling versions | **None: every project uses `snapshot.yml@main`.** A snapshot records its Playwright version and threshold; a comparison across a tooling change is flagged | Versioned releases with exact pins (the earlier decision) cost a release script, pins in every project and Dependabot PRs. For tooling one team maintains, flagging the rare tooling change is enough. |
 | What to screenshot | `pages.json` path list + optional Playwright specs; **full page or a single element**; **anonymous or logged in** as fixture users | Simple pages need no code; interactive states, components and backend pages are still possible. |
 | Freshness | Overview rebuilds **every 30 minutes** + manual run (all or one project) | No cross-repo tokens needed. |
 | Which projects appear | An explicit list, **`projects.json` in the shared repo** | Someone approves each project via a PR; nothing appears by accident. |
@@ -41,7 +41,7 @@ Layout of the shared repo:
 
 ```
 itk-dev/visual-regression
-├─ .github/workflows/snapshot.yml   # reusable workflow used by the projects (versioned)
+├─ .github/workflows/snapshot.yml   # reusable workflow used by the projects (@main)
 ├─ .github/workflows/site.yml       # builds and deploys the overview to Pages (from main)
 ├─ snapshot/
 │  ├─ snap.ts                       # Playwright helper: screenshot + compare against baseline
@@ -94,32 +94,29 @@ cp -r visual-regression/examples/. my-project/
 
 | File | Content |
 |---|---|
-| `examples/.github/workflows/visual.yml` | The caller workflow (see 1.2), pinned to the current tooling version. |
+| `examples/.github/workflows/visual.yml` | The caller workflow (see 1.2), using `snapshot.yml@main`. |
 | `examples/tests/visual/pages.json` | A starter list with the frontpage as a full page and the `<footer>` element (see 1.3). |
 
 After copying, a project only adjusts `start-command` (and `base-url` without ITK's Docker setup) in
 `visual.yml`, and extends `pages.json` with its own paths.
 
-The release process updates the version in `examples/.github/workflows/visual.yml`
-to the new tag, together with `TOOLING_REF` in `snapshot.yml`. That way the
-example is always copy-ready with the latest version.
+### No tooling versions
 
-### Versioning the shared repo
+**Decided:** this repo isn't versioned. Projects call `snapshot.yml@main`,
+which checks out the tooling at `main`, and the overview deploys from `main`.
+A merge to `main` reaches every project at its next run, so changes are tested
+on one project before merging.
 
-- Snapshot tooling releases are tagged with three-number versions: `1.0.0`, `1.1.0`, `2.0.0`.
-  - **patch:** fixes that don't affect rendering.
-  - **minor:** backwards-compatible features (e.g. a new `pages.json` option).
-  - **major:** breaking changes, **or anything that changes rendering or
-    comparison** (Playwright upgrade, wait/animation logic, threshold).
-- Projects pin an **exact** version (`@1.2.0`). GitHub Actions has no version
-  ranges, and an exact pin guarantees that the baseline tag and the release
-  branch are screenshotted the same way.
-- **Dependabot** (`github-actions` ecosystem) in each project opens a PR when
-  a new version is tagged. Merge it right after a project release, so the next
-  baseline uses the new version. Or re-snapshot the latest tag manually.
-- While only a pilot project exists, the pilot may use `@main`. Tag `1.0.0`
-  before the second project joins.
-- The overview site (`site.yml`) isn't versioned. It deploys from `main`.
+What exact pins protected against, a baseline and a release branch
+screenshotted with different tooling, is handled instead by recording the
+tooling in every snapshot:
+
+- `manifest.json` records the Playwright version and threshold, and the
+  baseline's (in `baseline`).
+- When they differ, `results.mjs` logs a warning and the overview shows a
+  notice on the comparison: changes may come from the tooling.
+- After upgrading Playwright or changing the threshold, each project's latest
+  tag is re-snapshotted with a manual run, then its open release branches.
 
 ---
 
@@ -135,7 +132,6 @@ example is always copy-ready with the latest version.
 | Existing | An install-with-fixtures task (assumed `task site:install`; it varies between projects) | Already used by other CI tests; passed as `start-command`. |
 | Recommended | `visual-regression:screenshots` task in `Taskfile.yml` | Run the screenshots locally exactly as CI does (see 1.4). |
 | Recommended | `.vr/` in `.gitignore` | Where the local task fetches the shared tooling. |
-| Recommended | `github-actions` entry in `.github/dependabot.yml` | PRs for new tooling versions. |
 | Optional | `tests/visual/*.spec.ts` | Custom specs for interactive states. |
 | One-time | Manual workflow run for the latest tag | Backfills the first baseline. |
 
@@ -177,8 +173,9 @@ unchanged from the flat format, so existing baselines stay valid.
   "schema": 1,
   "project": "itk-dev/<repo>",
   "head":     { "ref": "release/1.2.3", "sha": "4c5d6e7", "capturedAt": "2026-12-11T10:00:00Z" },
-  "baseline": { "ref": "1.2.2",         "sha": "a1b2c3d", "capturedAt": "2026-11-20T09:12:00Z" },
-  "tooling": "1.0.0",
+  "baseline": { "ref": "1.2.2",         "sha": "a1b2c3d", "capturedAt": "2026-11-20T09:12:00Z",
+                "playwright": "1.49.1", "threshold": 0.2 },
+  "tooling": "9f8e7d6",
   "playwright": "1.49.1",
   "threshold": 0.2,
   "summary": { "total": 24, "changed": 3, "added": 1, "removed": 0, "unchanged": 20 },
@@ -224,7 +221,7 @@ on:
 
 jobs:
   visual:
-    uses: itk-dev/visual-regression/.github/workflows/snapshot.yml@1.0.0
+    uses: itk-dev/visual-regression/.github/workflows/snapshot.yml@main
     permissions:
       contents: write
     with:
@@ -236,16 +233,6 @@ jobs:
 `workflow_dispatch` is used to **backfill** a baseline, e.g. to snapshot the
 latest tag the first time a project is set up.
 
-Dependabot config, so tooling upgrades arrive as PRs:
-
-```yaml
-# .github/dependabot.yml
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: weekly }
-```
 
 ### 1.3 Defining what to screenshot
 
@@ -451,16 +438,14 @@ site that is **already running**. It doesn't install the site or load
 fixtures, so a developer's local data is never touched. For screenshots that
 match CI exactly, run the project's normal install-with-fixtures task first.
 
-1. Read the pinned tooling version from `.github/workflows/visual.yml`
-   (the `@x.y.z`), so there's a single source of truth.
-2. Check out the shared repo at that version into **`.vr/`**, which is gitignored.
-3. Copy `tests/visual/` in, and run the **same Playwright container** as CI
+1. Check out the shared repo's `main` into **`.vr/`**, which is gitignored.
+2. Copy `tests/visual/` in, and run the **same Playwright container** as CI
    against the locally running site.
    - Linux: `--network host`.
    - macOS/Windows: `BASE_URL=http://host.docker.internal:<port>`.
-4. The screenshots land in `.vr/snapshot/screenshots/` for inspection.
+3. The screenshots land in `.vr/snapshot/screenshots/` for inspection.
    Nothing is uploaded.
-5. Optionally, `task visual-regression:screenshots BASELINE=1.2.2` downloads
+4. Optionally, `task visual-regression:screenshots BASELINE=1.2.2` downloads
    that tag's snapshot from the project's public `visual-snapshots`
    pre-release and compares against it, producing the same diffs as CI.
    Without `BASELINE`, no comparison is made.
@@ -470,19 +455,16 @@ match CI exactly, run the project's normal install-with-fixtures task first.
 tasks:
   visual-regression:screenshots:
     desc: Take visual regression screenshots of the running site (same tooling and browser as CI)
-    vars:
-      VR_VERSION:
-        sh: grep -oE 'snapshot\.yml@[^[:space:]]+' .github/workflows/visual.yml | cut -d@ -f2
     cmds:
-      - rm -rf .vr && git clone --quiet --depth 1 --branch {{.VR_VERSION}} https://github.com/itk-dev/visual-regression .vr
-      - .vr/snapshot/run.sh     # the same screenshot script CI runs; versioned with the tooling
+      - rm -rf .vr && git clone --quiet --depth 1 https://github.com/itk-dev/visual-regression .vr
+      - .vr/snapshot/run.sh     # the same screenshot script CI runs
 ```
 
 Why this approach and not an npm package:
 
-- **One version:** the workflow tag is the only version. There's no package to
-  publish and keep in step with it.
-- **Identical screenshots** locally and in CI: same container, same tooling version.
+- **Nothing to publish:** the tooling is used straight from `main`. There's
+  no package to release and keep in step with the workflow.
+- **Identical screenshots** locally and in CI: same container, same tooling.
 - **Only needed for custom specs:** projects using just `pages.json` need no
   imports and can still use `visual-regression:screenshots` to preview.
 
@@ -498,7 +480,7 @@ Inputs:
   setups publish nginx's port 8080 on a random host port, and Traefik doesn't
   run in CI. Without an `nginx` service the job fails and asks for `base-url`.
 
-The Playwright version is fixed by the tooling version.
+The Playwright version is the one in `snapshot/package.json` on `main`.
 
 Steps:
 
@@ -507,10 +489,7 @@ Steps:
    - `release/1.2.3` → `release`, `1.2.3`
    - `1.2.2` or `v1.2.2` → `tag`, `1.2.2`
    - Anything else → skip.
-2. **Check out** that ref, plus the shared repo into `.vr/` **at the same
-   version as the workflow**. A reusable workflow can't reliably see its own
-   ref, so the release process writes the version into `snapshot.yml` as a
-   constant (`TOOLING_REF: 1.0.0`) before tagging.
+2. **Check out** that ref, plus the shared repo's `main` into `.vr/`.
 3. **Fetch the baseline.** Find the highest `vr--tag--*` asset in
    `visual-snapshots` with a version below this one, and unpack its
    `screenshots/` into `baseline/`. If there is none, continue without one:
@@ -577,9 +556,8 @@ Notes:
 
 - `concurrency: visual-${{ inputs.ref }}` stops two runs for the same ref from overlapping.
 - Assets uploaded with `GITHUB_TOKEN` don't trigger other workflows, so there are no loops.
-- **Results are fixed when the snapshot is taken.** A threshold change in a
-  new tooling version only affects new runs. Re-run a ref manually to
-  refresh its comparison.
+- **Results are fixed when the snapshot is taken.** A tooling change only
+  affects new runs. Re-run a ref manually to refresh its comparison.
 - If a baseline tag is re-snapshotted (e.g. after a tooling upgrade), an open
   release branch picks up the new baseline on its next push or manual run.
 
@@ -721,10 +699,10 @@ URL scheme (static files, so every comparison has a stable link):
       (no `${{ }}` inside `run:` blocks).
 - [ ] Only the snapshot job gets `contents: write`, and it gets no other secrets.
 - [ ] Actions are referenced by version tag (e.g. `actions/checkout@v7`), as
-      in ITK's other workflows; not by commit SHA. Projects pin the shared
-      workflow to an exact version, never `@main` (except during the pilot).
-- [ ] Only trusted maintainers can push tags to the shared repo, since a tag is
-      what projects run with write access.
+      in ITK's other workflows; not by commit SHA. Projects call the shared
+      workflow at `@main`.
+- [ ] Only trusted maintainers can merge to `main` in the shared repo, since
+      `main` is what projects run with write access.
 - [ ] Workflows never print env vars or config dumps, since CI logs are public.
 
 ## Cost and limits
@@ -779,8 +757,8 @@ These were considered and rejected. Don't reintroduce them without asking the us
 | A hosted overview app (Symfony on a server) | Needs hosting, operations, auth and secrets. It's only worth it for permanent links or private repos, which are out of scope. |
 | Node/JS templates for the overview | The team prefers PHP + Twig. |
 | A separate tooling repo | One shared repo is simpler to maintain and document. |
-| `@main` or moving major tags (`@1`) for the tooling | Screenshots must use identical tooling for baseline and head. Exact pins plus Dependabot (only the pilot may use `@main`). |
-| An npm package for `snap()` | A second version to keep in step with the workflow tag. A tsconfig path alias plus a local task are used instead. |
+| Versioned tooling releases with exact pins (`snapshot.yml@1.2.0`), a release script (`TOOLING_REF`) and Dependabot | The earlier decision. Too much process for tooling one team maintains; a comparison across a tooling change is flagged instead (see "No tooling versions"). |
+| An npm package for `snap()` | A version to publish and keep in step with the workflow. A tsconfig path alias plus a local task are used instead. |
 | Discovering projects by repo topic | The user wants an explicit, reviewed list: `projects.json`. |
 | Instant overview refresh via `repository_dispatch` | Needs a token in every project. The 30-minute schedule and a manual run are enough. |
 | `logout_path` in `pages.json` | Each user gets its own browser context, so logging out is never needed. |
@@ -814,7 +792,7 @@ this file.
 | Playwright gives a usable result when page heights differ | Pad the images and diff with `pixelmatch` in `results.mjs` | Holds: the diff has the larger size, with both overlaid. |
 | The differing pixel count can be read reliably from Playwright's result | Recount from the diff image | Holds ("N pixels (ratio …)"). The ratio is rounded to 2 decimals, so `results.mjs` divides the count by the image size instead. |
 | Playwright honours the tsconfig `paths` alias for specs copied into `.vr/snapshot/project/` | Copy specs to a fixed path and import `snap` relatively | Holds. |
-| A reusable workflow can check out its own files at the right version via the `TOOLING_REF` constant | Pass the version as an input that must match the `uses:` ref | Only testable on GitHub; check during the pilot. |
+| A reusable workflow can check out its own files at the right version via the `TOOLING_REF` constant | Pass the version as an input that must match the `uses:` ref | No longer applies: there are no tooling versions; the tooling is checked out at `main`. |
 | `setup-php` provides GD with WebP support | Use the `imagick` extension only for conversion, or serve PNG | No longer applies: the build runs in `itkdev/php8.3-fpm`, whose GD has WebP (tested). Images over 16383 px are kept as PNG (a WebP limit). |
 
 **Defaults for open questions,** to use until the user decides otherwise:
@@ -858,8 +836,8 @@ this file.
    - The PHP + Twig build with the design system.
    - Reading the manifests, WebP conversion.
    - Index and current-comparison pages, deployed to Pages.
-6. **First release:** tag `1.0.0` (updating the version in
-   `examples/.github/workflows/visual.yml`), move the pilot to `@1.0.0`, and add Dependabot.
+6. **First release:** dropped; there are no tooling versions (see "No
+   tooling versions").
 7. **Overview polish:**
    - History pages (tag-to-tag).
    - Caching and skipping unchanged deploys.
@@ -870,7 +848,7 @@ this file.
    - adjust `start-command` (and `base-url` if needed) and `pages.json`,
    - add a `projects.json` entry,
    - optional specs, the `visual-regression:screenshots` task, `.vr/` in
-     `.gitignore`, Dependabot,
+     `.gitignore`,
    - a fixtures checklist,
    - a check that the project's release scripts ignore the
      `visual-snapshots` tag (see 1.1).

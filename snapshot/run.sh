@@ -12,7 +12,8 @@
 #   BASELINE_ZIP   a snapshot zip on disk to compare with (used by CI)
 #   VR_SPECS_DIR   the specs to run (default tests/visual)
 #   VR_PROJECT, VR_REF, VR_SHA, VR_TOOLING, VR_SPECS_FROM
-#                  recorded in manifest.json (defaults come from git)
+#                  recorded in manifest.json (defaults come from git; the
+#                  tooling is recorded as this repo's commit)
 #
 # Output lands in .vr/snapshot/: screenshots/, diffs/ and manifest.json.
 set -euo pipefail
@@ -42,7 +43,7 @@ remote=$(git_or "$project_dir" '' remote get-url origin)
 project=${VR_PROJECT:-$(sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##' <<<"$remote")}
 ref=${VR_REF:-$(git_or "$project_dir" local rev-parse --abbrev-ref HEAD)}
 sha=${VR_SHA:-$(git_or "$project_dir" '' rev-parse --short HEAD)}
-tooling=${VR_TOOLING:-$(git_or "$snapshot_dir" dev describe --tags --always)}
+tooling=${VR_TOOLING:-$(git_or "$snapshot_dir" dev rev-parse --short HEAD)}
 
 if [ ! -d "$specs_dir" ]; then
   echo "run.sh: no specs in $specs_dir (expected tests/visual/ with pages.json and/or *.spec.ts)" >&2

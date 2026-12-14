@@ -169,6 +169,12 @@ const count = (status) => entries.filter((e) => e.status === status).length;
 /** The baseline snapshot's manifest, or null without a baseline. */
 const baselineManifest = fs.existsSync(path.join(dir, 'baseline-manifest.json')) ? readJson('baseline-manifest.json') : null;
 
+/** The Playwright version this run used. */
+const playwrightVersion = readJson('node_modules/@playwright/test/package.json').version;
+
+/** The per-pixel threshold this run used. */
+const threshold = readJson('package.json').visualRegression.threshold;
+
 /** manifest.json, as read by the overview (schema 1). */
 const manifest = {
   schema: 1,
@@ -178,10 +184,13 @@ const manifest = {
     sha: process.env.VR_SHA ?? '',
     capturedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   },
-  baseline: baselineManifest ? baselineManifest.head : null,
+  // The baseline's tooling is kept, so a comparison across a tooling change can be flagged.
+  baseline: baselineManifest
+    ? { ...baselineManifest.head, playwright: baselineManifest.playwright, threshold: baselineManifest.threshold }
+    : null,
   tooling: process.env.VR_TOOLING ?? 'dev',
-  playwright: JSON.parse(fs.readFileSync(path.join(dir, 'node_modules/@playwright/test/package.json'), 'utf8')).version,
-  threshold: readJson('package.json').visualRegression.threshold,
+  playwright: playwrightVersion,
+  threshold,
   ...(process.env.VR_SPECS_FROM ? { specsFrom: process.env.VR_SPECS_FROM } : {}),
   summary: {
     total: entries.filter((e) => e.status !== 'removed').length,
@@ -203,6 +212,16 @@ console.log(
 );
 for (const e of entries.filter((e) => e.status !== 'unchanged')) {
   console.log(`  ${e.status.padEnd(8)} ${e.file}${e.diffPercent !== undefined ? ` (${e.diffPercent}%)` : ''}`);
+}
+
+// After a Playwright upgrade or a new threshold, most shots differ from older
+// baselines. Re-snapshotting the baseline tag with the new tooling fixes that.
+if (manifest.baseline && (manifest.baseline.playwright !== playwrightVersion || manifest.baseline.threshold !== threshold)) {
+  const message =
+    `Baseline ${manifest.baseline.ref} was taken with other tooling ` +
+    `(Playwright ${manifest.baseline.playwright}, threshold ${manifest.baseline.threshold}; now ${playwrightVersion}, ${threshold}). ` +
+    `Changes may come from the tooling: re-run the workflow for ${manifest.baseline.ref}, then for this ref.`;
+  console.log(process.env.CI ? `::warning::${message}` : `\nWarning: ${message}`);
 }
 
 /**

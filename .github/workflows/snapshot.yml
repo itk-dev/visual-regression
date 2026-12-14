@@ -2,7 +2,7 @@
 # project, compares it with the previous tag's snapshot and uploads the result
 # as vr--<kind>--<version>.zip to the project's visual-snapshots pre-release.
 #
-# Projects call it with an exact version, see examples/.github/workflows/visual.yml.
+# Projects call it as snapshot.yml@main, see examples/.github/workflows/visual.yml.
 name: Visual snapshot
 
 on:
@@ -22,11 +22,6 @@ on:
           setups: it's then found from the port Docker gave the nginx service.
         type: string
         default: ''
-
-env:
-  # The version of this repo the job checks out. A reusable workflow can't
-  # reliably see its own ref, so scripts/release.sh writes it here when tagging.
-  TOOLING_REF: main
 
 jobs:
   resolve:
@@ -82,7 +77,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: itk-dev/visual-regression
-          ref: ${{ env.TOOLING_REF }}
+          ref: main
           path: .vr
           persist-credentials: false
 
@@ -147,7 +142,6 @@ jobs:
         env:
           VR_PROJECT: ${{ github.repository }}
           VR_REF: ${{ inputs.ref }}
-          VR_TOOLING: ${{ env.TOOLING_REF }}
         run: .vr/snapshot/run.sh
 
       - name: Zip

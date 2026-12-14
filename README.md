@@ -17,7 +17,7 @@ PR to `projects.json`.
 ```
 project push to release/** or a tag
   └─ .github/workflows/visual.yml (in the project)
-       └─ snapshot.yml@<version> (this repo)
+       └─ snapshot.yml@main (this repo)
             start the site with fixtures → screenshot → compare with the previous tag
             → vr--<kind>--<version>.zip on the project's "visual-snapshots" pre-release
 
@@ -63,8 +63,7 @@ set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
    e.g. `git describe --tags --match '[0-9]*'`.
 6. **Recommended:**
    - add the [`visual-regression:screenshots` task](#running-locally),
-   - add `.vr/` to `.gitignore`,
-   - add [Dependabot](#tooling-versions) for tooling upgrades.
+   - add `.vr/` to `.gitignore`.
 7. **Merge, then backfill the first baseline:** in the project, run the
    *Visual regression* workflow manually (Actions → Run workflow) with the
    latest tag, e.g. `1.2.2`. Until a tag has a snapshot, every screenshot shows
@@ -214,22 +213,18 @@ repo's `snapshot/` and run there, with this repo's Playwright version.
 ## Running locally
 
 Add this task to the project's `Taskfile.yml`. It screenshots the site that
-is **already running**, with the same tooling version, container and browser
-as CI. It never installs the site or loads fixtures; run the project's
+is **already running**, with the same tooling, container and browser as CI. It never installs the site or loads fixtures; run the project's
 install-with-fixtures task first for screenshots that match CI.
 
 ```yaml
 tasks:
   visual-regression:screenshots:
     desc: Take visual regression screenshots of the running site (same tooling and browser as CI)
-    vars:
-      VR_VERSION:
-        sh: grep -oE 'snapshot\.yml@[^[:space:]]+' .github/workflows/visual.yml | cut -d@ -f2
     env:
       BASE_URL: '{{.BASE_URL | default "http://localhost:8080"}}'
       BASELINE: '{{.BASELINE | default ""}}'
     cmds:
-      - rm -rf .vr && git clone --quiet --depth 1 --branch {{.VR_VERSION}} https://github.com/itk-dev/visual-regression .vr
+      - rm -rf .vr && git clone --quiet --depth 1 https://github.com/itk-dev/visual-regression .vr
       - .vr/snapshot/run.sh
 ```
 
@@ -255,35 +250,27 @@ task visual-regression:screenshots BASE_URL=http://my-project.local.itkdev.dk BA
 | `removed` | In the baseline but not taken any more. |
 | `unchanged` | Identical within Playwright's per-pixel threshold (0.2). |
 
-A snapshot's comparison is fixed when it's taken. After a tooling upgrade,
-re-run a ref manually to refresh it.
+A snapshot's comparison is fixed when it's taken. After a [tooling
+update](#tooling-updates), re-run a ref manually to refresh it.
 
 Each project keeps the snapshots of its 5 newest tags plus one per open
 release branch. The overview links each tag to the one before it (history)
 for as long as both are kept.
 
-## Tooling versions
+## Tooling updates
 
-Projects pin this repo's workflow to an exact version (`snapshot.yml@1.2.0`),
-so a baseline and a release branch are always screenshotted the same way.
+There are no tooling versions: every project uses `snapshot.yml@main`, and a
+merge to `main` here reaches all projects at their next run. Test changes on
+one project before merging.
 
-- **patch:** fixes that don't affect rendering.
-- **minor:** backwards-compatible features, e.g. a new `pages.json` option.
-- **major:** breaking changes, or anything that changes rendering or
-  comparison (Playwright upgrade, waits, threshold).
+A baseline and the release branch compared with it should be screenshotted
+with the same Playwright version and threshold. When they weren't, the job
+logs a warning and the overview shows a notice on that comparison, since the
+changes may come from the tooling rather than the site. So after upgrading
+Playwright or changing the threshold:
 
-To get upgrades as PRs, add to the project's `.github/dependabot.yml`:
-
-```yaml
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule: { interval: weekly }
-```
-
-Merge a tooling upgrade right after a project release, so the next baseline
-uses the new version, or re-snapshot the latest tag manually.
+1. Re-run each project's workflow for its latest tag (the baseline).
+2. Re-run it for each open release branch.
 
 ## Fixtures checklist
 
@@ -307,22 +294,11 @@ uses the new version, or re-snapshot the latest tag manually.
       "available updates").
 - [ ] Project workflows trigger only on `release/**`, version tags and
       `workflow_dispatch`. Never `pull_request_target` or fork PRs.
-- [ ] Only trusted maintainers can push tags to this repo: a tag is what
+- [ ] Only trusted maintainers can merge to `main` here: `main` is what
       projects run with write access.
 - [ ] Workflows never print env vars or config dumps; CI logs are public.
 
 ## Maintaining this repo
-
-### Releasing the tooling
-
-```sh
-scripts/release.sh 1.2.0
-git push origin main 1.2.0
-```
-
-The script writes the version into `TOOLING_REF` in `snapshot.yml` and into
-`examples/.github/workflows/visual.yml`, tags that commit, and then sets
-`TOOLING_REF` back to `main` (for projects on `@main` during a pilot).
 
 ### The overview
 
@@ -356,7 +332,6 @@ site, but not yet on GitHub:
 
 | What | How to check |
 |---|---|
-| The workflow checks out its tooling at `TOOLING_REF` | The *Check out the tooling* step uses the expected ref. |
 | The baseline is found and downloaded | A release branch run logs "Comparing with X.Y.Z". |
 | Same ref twice gives 0 changes on the runner | Re-run a tag manually; the overview shows no changes. |
 | A wrong fixture password fails the job | The job fails with `login failed for <user>`. |

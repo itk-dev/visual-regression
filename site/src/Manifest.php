@@ -64,6 +64,23 @@ final class Manifest
     }
 
     /**
+     * Whether the baseline was taken with another Playwright version or
+     * threshold, so changes may come from the tooling rather than the site.
+     *
+     * @return bool true if the baseline's tooling is known and differs
+     */
+    public function baselineToolingDiffers(): bool
+    {
+        $baseline = $this->data['baseline'] ?? null;
+        if (!isset($baseline['playwright'])) {
+            return false;
+        }
+
+        return $baseline['playwright'] !== ($this->data['playwright'] ?? null)
+            || ($baseline['threshold'] ?? null) !== ($this->data['threshold'] ?? null);
+    }
+
+    /**
      * When the screenshots were taken.
      *
      * @return \DateTimeImmutable the capture time
