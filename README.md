@@ -26,7 +26,7 @@ this repo, every 30 minutes
                → static site on Pages
 ```
 
-- `snapshot/`: the tooling that runs in each project's workflow, and locally.
+- `snapshot/`: the tooling that runs in each project's workflow.
 - `site/`: the overview build (plain PHP + Twig, ITK Aarhus design system).
 - `examples/`: files a project copies, at the paths they have in a project.
 - `projects.json`: the only projects the overview checks and shows.
@@ -60,14 +60,11 @@ set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
    a git tag, called `visual-snapshots`. The caller workflow ignores it, but
    anything that looks up "the latest tag" must only look at version tags,
    e.g. `git describe --tags --match '[0-9]*'`.
-6. **Recommended:**
-   - add the [`visual-regression:screenshots` task](#running-locally),
-   - add `.vr/` to `.gitignore`.
-7. **Merge, then backfill the first baseline:** in the project, run the
+6. **Merge, then backfill the first baseline:** in the project, run the
    *Visual regression* workflow manually (Actions → Run workflow) with the
    latest tag, e.g. `1.2.2`. Until a tag has a snapshot, every screenshot shows
    as new.
-8. **Add the project to `projects.json`** with a PR to this repo. Until it's
+7. **Add the project to `projects.json`** with a PR to this repo. Until it's
    listed there, the overview ignores the project, even though its snapshots
    are already being taken:
 
@@ -205,37 +202,6 @@ repo's `snapshot/` and run there, with this repo's Playwright version.
   user's pages share one login session and run in parallel, so a page that
   records something in the session (e.g. a search shown under "recent
   searches") changes the others at random. Give such a page its own user.
-
-## Running locally
-
-Add this task to the project's `Taskfile.yml`. It screenshots the site that
-is **already running**, with the same tooling, container and browser as CI. It never installs the site or loads fixtures; run the project's
-install-with-fixtures task first for screenshots that match CI.
-
-```yaml
-tasks:
-  visual-regression:screenshots:
-    desc: Take visual regression screenshots of the running site (same tooling and browser as CI)
-    env:
-      BASE_URL: '{{.BASE_URL | default "http://localhost:8080"}}'
-      BASELINE: '{{.BASELINE | default ""}}'
-    cmds:
-      - rm -rf .vr && git clone --quiet --depth 1 https://github.com/itk-dev/visual-regression .vr
-      - .vr/snapshot/run.sh
-```
-
-```sh
-task visual-regression:screenshots BASE_URL=http://my-project.local.itkdev.dk
-task visual-regression:screenshots BASE_URL=http://my-project.local.itkdev.dk BASELINE=1.2.2
-```
-
-- Screenshots land in `.vr/snapshot/screenshots/`. Nothing is uploaded.
-- With `BASELINE`, that tag's snapshot is downloaded and compared against;
-  diffs land in `.vr/snapshot/diffs/` and the result in
-  `.vr/snapshot/manifest.json`.
-- Needs Docker, git, curl and unzip. On Linux the container uses the host
-  network. On macOS/Windows, `localhost` is mapped to the host and other host
-  names (like `*.local.itkdev.dk`) are pointed at the host.
 
 ## Results
 

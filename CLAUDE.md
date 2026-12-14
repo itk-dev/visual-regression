@@ -2,7 +2,8 @@
 
 See README.md for how the tooling and the overview work.
 
-- `snapshot/` runs inside each project's workflow (and locally via `run.sh`).
+- `snapshot/` runs inside each project's workflow (`run.sh`, called by
+  `.github/workflows/snapshot.yml`).
   Projects use it from `main` (there are no tooling versions), so a merge
   reaches every project at its next run. Anything that changes rendering or
   comparison (Playwright, threshold) is flagged on comparisons with older
