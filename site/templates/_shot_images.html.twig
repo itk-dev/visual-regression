@@ -4,7 +4,11 @@
       <figcaption>Old ⟷ New · <a href="{{ root }}{{ shot.old }}">open old</a> · <a href="{{ root }}{{ shot.new }}">open new</a></figcaption>
       <div class="vr-slider" style="--vr-pos: 50%">
         <img src="{{ root }}{{ shot.new }}" alt="New: {{ shot.name }}, {{ shot.viewport }}" loading="lazy">
-        <img class="vr-slider__old" src="{{ root }}{{ shot.old }}" alt="Old: {{ shot.name }}, {{ shot.viewport }}" loading="lazy">
+        <div class="vr-slider__old">
+          <img src="{{ root }}{{ shot.old }}" alt="Old: {{ shot.name }}, {{ shot.viewport }}" loading="lazy">
+        </div>
+        <span class="itkaarhus-tag itkaarhus-tag--neutral vr-slider__label vr-slider__label--old" aria-hidden="true">Old</span>
+        <span class="itkaarhus-tag itkaarhus-tag--neutral vr-slider__label vr-slider__label--new" aria-hidden="true">New</span>
         <input class="vr-slider__range" type="range" min="0" max="100" value="50" aria-label="Move between old and new">
       </div>
     </figure>

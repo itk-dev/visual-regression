@@ -154,7 +154,8 @@ body {
 }
 
 /* Old/new slider: both images share one grid cell, so the frame is as tall
-   as the taller one. slider.js sets --vr-pos. */
+   as the taller one. Below the end of the shorter image the frame shows a
+   flat fill, never the other image. slider.js sets --vr-pos. */
 .vr-images__wide {
   grid-column: span 2;
 }
@@ -162,6 +163,7 @@ body {
 .vr-slider {
   position: relative;
   display: grid;
+  background: var(--itkaarhus-bg-muted);
   border: 1px solid var(--itkaarhus-border);
   border-radius: var(--itkaarhus-radius-2);
   overflow: hidden;
@@ -180,8 +182,27 @@ body {
   align-self: start;
 }
 
+/* Full height with its own fill, so a shorter old page doesn't let the new
+   one show through below its end. */
 .vr-slider__old {
+  align-self: stretch;
+  background: var(--itkaarhus-bg-muted);
   clip-path: inset(0 calc(100% - var(--vr-pos)) 0 0);
+}
+
+.vr-slider__label {
+  position: absolute;
+  top: var(--itkaarhus-space-2);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.vr-slider__label--old {
+  left: var(--itkaarhus-space-2);
+}
+
+.vr-slider__label--new {
+  right: var(--itkaarhus-space-2);
 }
 
 .vr-slider::after {
