@@ -60,10 +60,10 @@ set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
    a git tag, called `visual-snapshots`. The caller workflow ignores it, but
    anything that looks up "the latest tag" must only look at version tags,
    e.g. `git describe --tags --match '[0-9]*'`.
-6. **Merge, then backfill the first baseline:** in the project, run the
-   *Visual regression* workflow manually (Actions → Run workflow) with the
-   latest tag, e.g. `1.2.2`. Until a tag has a snapshot, every screenshot shows
-   as new.
+6. **Merge, then backfill the first baseline:** run the project's *Visual
+   regression* workflow for its latest tag, e.g. `1.2.2` (see
+   [Running snapshots by hand](#running-snapshots-by-hand)). Until a tag has a
+   snapshot, every screenshot shows as new.
 7. **Add the project to `projects.json`** with a PR to this repo. Until it's
    listed there, the overview ignores the project, even though its snapshots
    are already being taken:
@@ -230,12 +230,53 @@ repo's `snapshot/` and run there, with this repo's Playwright version.
 | `removed` | In the baseline but not taken any more. |
 | `unchanged` | Identical within Playwright's per-pixel threshold (0.2). |
 
-A snapshot's comparison is fixed when it's taken. Re-run a ref manually to
-refresh it.
+A snapshot's comparison is fixed when it's taken. To refresh it, run the
+workflow for that ref again (see below).
 
 Each project keeps the snapshots of its 5 newest tags plus one per open
 release branch. The overview links each tag to the one before it (history)
 for as long as both are kept.
+
+## Running snapshots by hand
+
+Pushes to `release/**` and new version tags are snapshotted automatically.
+Run the project's *Visual regression* workflow by hand with the
+[GitHub CLI](https://cli.github.com/) when:
+
+- a project is set up and its latest tag needs a first baseline,
+- `pages.json` or the specs changed, so the baseline should use them too,
+- the overview shows "Baseline taken with other tooling",
+- a release branch's comparison should be refreshed without a push.
+
+The workflow file must be on the project's default branch. Run the baseline
+first and wait for it to finish, then the release branch, which is compared
+with it:
+
+```sh
+# The baseline: the latest tag (the release branch is compared with it)
+gh workflow run visual.yml --repo itk-dev/my-project -f ref=1.2.2
+
+# Follow the run until it finishes
+gh run watch --repo itk-dev/my-project
+
+# The release branch
+gh workflow run visual.yml --repo itk-dev/my-project -f ref=release/1.3.0
+```
+
+To see the runs and the stored snapshots:
+
+```sh
+gh run list --repo itk-dev/my-project --workflow visual.yml
+gh release view visual-snapshots --repo itk-dev/my-project
+```
+
+The overview picks up new snapshots within 30 minutes. To update it straight
+away, run its workflow, optionally re-downloading one project:
+
+```sh
+gh workflow run site.yml --repo itk-dev/visual-regression
+gh workflow run site.yml --repo itk-dev/visual-regression -f project=itk-dev/my-project
+```
 
 ## Fixtures checklist
 
