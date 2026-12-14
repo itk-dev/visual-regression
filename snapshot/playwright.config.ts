@@ -5,11 +5,16 @@ import { defineConfig } from '@playwright/test';
 // Changing anything here that affects rendering or comparison is a major
 // version: baseline and release branch must be screenshotted the same way.
 
-// Per-pixel colour threshold; also recorded in manifest.json by results.mjs.
+/** Per-pixel colour threshold from package.json; also recorded in manifest.json by results.mjs. */
 const { threshold } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).visualRegression;
 
+/** The specs that take screenshots: the generic pages.json spec and the project's own. */
 const shots = ['pages.spec.ts', 'project/**/*.spec.ts'];
 
+/**
+ * The Playwright config: a setup project that logs in the pages.json users,
+ * then every spec at two viewports, desktop and mobile.
+ */
 export default defineConfig({
   testDir: '.',
   outputDir: 'test-results',

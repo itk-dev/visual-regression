@@ -23,7 +23,16 @@ project_dir=$(pwd)
 base_url=${BASE_URL:-http://localhost:8080}
 specs_dir=${VR_SPECS_DIR:-$project_dir/tests/visual}
 
-# git -C <dir> <args...>, or <fallback> when that fails (e.g. not a repo).
+#######################################
+# Runs a git command in a directory, falling back to a value when it fails
+# (e.g. the directory isn't a git repo).
+# Arguments:
+#   $1    the directory to run git in
+#   $2    the value to print if git fails
+#   $3... the git command and its arguments
+# Outputs:
+#   git's output, or the fallback
+#######################################
 git_or() {
   local dir=$1 fallback=$2 out
   shift 2

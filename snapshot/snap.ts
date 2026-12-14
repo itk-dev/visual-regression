@@ -3,6 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page, type PageScreenshotOptions } from '@playwright/test';
 import { ANONYMOUS, assertValidName, BASELINE_DIR, SCREENSHOTS_DIR } from './config';
 
+/** Options for snap(). */
 export interface SnapOptions {
   /** Screenshot only this element instead of the page. */
   element?: string;
@@ -14,15 +15,32 @@ export interface SnapOptions {
 
 /** What snap() records for results.mjs, as a "vr-shot" annotation. */
 export interface ShotRecord {
+  /** The image's file name, e.g. "editor--admin--desktop.png". */
   file: string;
+  /** The name passed to snap(). */
   name: string;
+  /** The pages.json user, or "anonymous". */
   user: string;
+  /** The Playwright project, i.e. the viewport ("desktop" or "mobile"). */
   viewport: string;
+  /** "added" without a baseline image, otherwise "compared". */
   status: 'added' | 'compared';
+  /** Playwright's error message when the comparison found a difference. */
   error?: string;
+  /** Path of Playwright's diff image when the comparison found a difference. */
   diff?: string;
 }
 
+/**
+ * Takes a screenshot once, saves it to screenshots/ and compares that same
+ * image with the baseline. A difference doesn't fail the test by itself:
+ * results.mjs turns it into a "changed" shot.
+ *
+ * @param page - the page to screenshot
+ * @param name - the image name; letters, digits, `_` and single dashes
+ * @param options - an element, full page or viewport only, and masks
+ * @throws Error if the name is invalid or used twice, or the element isn't found
+ */
 export async function snap(page: Page, name: string, options: SnapOptions = {}): Promise<void> {
   assertValidName(name, 'snapshot name');
 

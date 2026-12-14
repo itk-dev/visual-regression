@@ -9,6 +9,12 @@ for (const group of loadConfig().users) {
     test.use({ vrUser: group.user });
 
     for (const entry of group.pages) {
+      /**
+       * Opens the page as the group's user and takes its screenshot.
+       *
+       * @param fixtures - the page, logged in as the group's user
+       * @throws Error if the page doesn't answer 2xx or a selector isn't found
+       */
       test(entry.name, async ({ page }) => {
         const response = await page.goto(entry.path);
         if (response && !response.ok()) {

@@ -5,14 +5,53 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** The tooling's directory, where report.json, screenshots/ and baseline/ are. */
 const dir = import.meta.dirname;
+
+/** The user name for pages taken without logging in. */
 const ANONYMOUS = 'anonymous';
 
+/**
+ * Reads a JSON file in the tooling's directory.
+ *
+ * @param {string} file - path relative to the tooling's directory
+ * @returns {any} the parsed JSON
+ * @throws {Error} if the file is missing or isn't valid JSON
+ */
 const readJson = (file) => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+
+/**
+ * Removes terminal colour codes, which Playwright puts in its messages.
+ *
+ * @param {string} [text] - the text to clean
+ * @returns {string} the text without colour codes
+ */
 const stripAnsi = (text = '') => text.replace(/\u001b\[[0-9;]*m/g, '');
+
+/**
+ * The first line of an error message, without colour codes.
+ *
+ * @param {string} text - the message
+ * @returns {string} its first line
+ */
 const firstLine = (text) => stripAnsi(text).trim().split('\n')[0];
-// The reporter appends a code frame and stack to the message snap() recorded.
+
+/**
+ * Whether a reported error is the comparison error snap() recorded. The
+ * reporter appends a code frame and stack to the message snap() recorded.
+ *
+ * @param {string} recorded - the message from snap()'s annotation
+ * @param {string} reported - the message from the JSON report
+ * @returns {boolean} true if they are the same error
+ */
 const sameError = (recorded, reported) => stripAnsi(reported).startsWith(stripAnsi(recorded).trim());
+
+/**
+ * The PNG files in a subdirectory of the tooling's directory.
+ *
+ * @param {string} sub - the subdirectory, e.g. "baseline"
+ * @returns {string[]} the file names; empty if the directory doesn't exist
+ */
 const listPngs = (sub) =>
   fs.existsSync(path.join(dir, sub)) ? fs.readdirSync(path.join(dir, sub)).filter((f) => f.endsWith('.png')) : [];
 
@@ -20,11 +59,23 @@ if (!fs.existsSync(path.join(dir, 'report.json'))) {
   console.error('results: report.json is missing, Playwright did not run');
   process.exit(1);
 }
+
+/** Playwright's JSON report of the run. */
 const report = readJson('report.json');
+
+/** Everything that fails the job, starting with errors outside any test (e.g. an invalid pages.json). */
 const failures = (report.errors ?? []).map((error) => error.message);
 
+/** @type {import('./snap').ShotRecord[]} Every shot snap() recorded, across all tests. */
 const shots = [];
 
+/**
+ * Collects the shots and the real errors from a report suite and its
+ * children into `shots` and `failures`.
+ *
+ * @param {any} suite - a suite from the JSON report
+ * @param {string[]} titles - the titles of the enclosing suites, for messages
+ */
 function visit(suite, titles) {
   for (const spec of suite.specs ?? []) {
     for (const t of spec.tests ?? []) {
@@ -58,6 +109,7 @@ for (const suite of report.suites ?? []) {
   visit(suite, []);
 }
 
+/** @type {Set<string>} The file names taken this run, to find duplicates and removed shots. */
 const files = new Set();
 for (const shot of shots) {
   if (files.has(shot.file)) {
@@ -74,6 +126,7 @@ if (failures.length > 0) {
 fs.rmSync(path.join(dir, 'diffs'), { recursive: true, force: true });
 fs.mkdirSync(path.join(dir, 'diffs'));
 
+/** The manifest's shots, with their status; changed shots get their diff image copied to diffs/. */
 const entries = shots.map((shot) => {
   const entry = { name: shot.name, user: shot.user, viewport: shot.viewport, file: shot.file };
   if (shot.status === 'added') {
@@ -105,9 +158,18 @@ entries.sort(
     a.viewport.localeCompare(b.viewport),
 );
 
+/**
+ * The number of shots with a status.
+ *
+ * @param {string} status - "changed", "added", "removed" or "unchanged"
+ * @returns {number} how many entries have it
+ */
 const count = (status) => entries.filter((e) => e.status === status).length;
+
+/** The baseline snapshot's manifest, or null without a baseline. */
 const baselineManifest = fs.existsSync(path.join(dir, 'baseline-manifest.json')) ? readJson('baseline-manifest.json') : null;
 
+/** manifest.json, as read by the overview (schema 1). */
 const manifest = {
   schema: 1,
   project: process.env.VR_PROJECT ?? '',
@@ -132,6 +194,7 @@ const manifest = {
 };
 fs.writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
+/** The counts per status, for the summary printed below. */
 const { summary } = manifest;
 console.log(
   `\n${summary.total} screenshots: ${summary.changed} changed, ${summary.added} added, ` +
@@ -142,9 +205,16 @@ for (const e of entries.filter((e) => e.status !== 'unchanged')) {
   console.log(`  ${e.status.padEnd(8)} ${e.file}${e.diffPercent !== undefined ? ` (${e.diffPercent}%)` : ''}`);
 }
 
+/**
+ * The share of a changed shot's pixels that differ. Playwright's message
+ * reads "123 pixels (ratio 0.01 of all image pixels) are different.", but
+ * the ratio is rounded to two decimals, so the count is divided by the
+ * image size instead.
+ *
+ * @param {import('./snap').ShotRecord} shot - a compared shot with an error
+ * @returns {number|null} the percentage with two decimals (at least 0.01), or null if the message has no pixel count
+ */
 function diffPercent(shot) {
-  // Playwright: "123 pixels (ratio 0.01 of all image pixels) are different."
-  // The ratio is rounded to two decimals, so use the count with the image size.
   const match = stripAnsi(shot.error).match(/(\d+) pixels \(ratio [\d.]+ of all image pixels\)/);
   if (!match) {
     return null;
@@ -154,6 +224,12 @@ function diffPercent(shot) {
   return Math.max(Math.round(percent * 100) / 100, 0.01);
 }
 
+/**
+ * Reads a PNG's size from its header, without decoding the image.
+ *
+ * @param {string} file - the PNG's path
+ * @returns {{width: number, height: number}} the size in pixels
+ */
 function pngSize(file) {
   const header = Buffer.alloc(24);
   const fd = fs.openSync(file, 'r');
@@ -162,6 +238,12 @@ function pngSize(file) {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 }
 
+/**
+ * Splits a screenshot file name into its parts.
+ *
+ * @param {string} file - "<name>--<viewport>.png" or "<user>--<name>--<viewport>.png"
+ * @returns {{user: string, name: string, viewport: string}} the parts; anonymous without a user
+ */
 function parseFile(file) {
   const parts = file.replace(/\.png$/, '').split('--');
   return parts.length === 3

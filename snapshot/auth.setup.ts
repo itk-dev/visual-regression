@@ -5,6 +5,7 @@ import { ANONYMOUS, AUTH_DIR, authFile, loadConfig } from './config';
 // Logs in each user from pages.json once per run and saves the session,
 // which every viewport then reuses.
 
+/** The login form and the users to log in, from pages.json. */
 const { login, users } = loadConfig();
 
 for (const { user, username, password } of users) {
@@ -12,6 +13,12 @@ for (const { user, username, password } of users) {
     continue;
   }
 
+  /**
+   * Fills in the login form as the user and saves the session.
+   *
+   * @param fixtures - the page to log in with
+   * @throws Error "login failed for <user>" if login.loggedIn doesn't appear
+   */
   setup(`login ${user}`, async ({ page }) => {
     await page.goto(login.path);
     await page.locator(login.username).fill(username ?? user);
