@@ -23,6 +23,8 @@ export interface PageEntry {
 
 export interface UserGroup {
   user: string;
+  /** Login name, e.g. an e-mail address; defaults to user. */
+  username?: string;
   password?: string;
   pages: PageEntry[];
 }
@@ -97,6 +99,9 @@ export function loadConfig(): VisualConfig {
     if (group.user !== ANONYMOUS && typeof group.password !== 'string') {
       throw new Error(`pages.json: user "${group.user}" needs a password`);
     }
+    if (group.username !== undefined && typeof group.username !== 'string') {
+      throw new Error(`pages.json: "username" of user "${group.user}" must be a string`);
+    }
 
     const pages = group.pages ?? [];
     if (!Array.isArray(pages)) {
@@ -114,7 +119,7 @@ export function loadConfig(): VisualConfig {
       }
     }
 
-    return { user: group.user, password: group.password, pages };
+    return { user: group.user, username: group.username, password: group.password, pages };
   });
 
   cached = { login: { ...LOGIN_DEFAULTS, ...raw.login }, users };

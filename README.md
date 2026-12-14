@@ -138,6 +138,14 @@ Each user logs in once per run, and every viewport reuses the session.
 Logged-in images are named `<user>--<name>--<viewport>.png`. If the login
 doesn't work the job fails with `login failed for <user>`.
 
+`user` is used in file names, so it may only contain letters, digits, `_` and
+single `-`. When the login name is something else, like an e-mail address,
+set `username`; `user` then works as a label, typically the role:
+
+```json
+{ "user": "admin", "username": "admin@example.com", "password": "password", "pages": [] }
+```
+
 The login form defaults to Drupal's, so Drupal projects can leave `login`
 out. Other projects set the fields that differ:
 
@@ -196,6 +204,10 @@ repo's `snapshot/` and run there, with this repo's Playwright version.
 - **Specs** for interactive states.
 - **Logged-in users** for the backend pages editors use. Mask more there:
   "last login", status reports and cron times change on every run.
+- **Pages that change session state affect the user's other pages.** All of a
+  user's pages share one login session and run in parallel, so a page that
+  records something in the session (e.g. a search shown under "recent
+  searches") changes the others at random. Give such a page its own user.
 
 ## Running locally
 

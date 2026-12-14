@@ -338,6 +338,7 @@ set the fields they need.
 | `login.submit` | Selector for the submit button | `#edit-submit` |
 | `login.loggedIn` | A selector that only exists after a successful login. If it doesn't appear, the run fails with "login failed for &lt;user&gt;", instead of screenshotting the login page as a "visual change". | `body.user-logged-in` |
 | `users[].user` | `anonymous`, or a fixture username | required |
+| `users[].username` | The login name when it isn't a valid `user` name, e.g. an e-mail address. `user` is then just the label used in file names. | `users[].user` |
 | `users[].password` | The fixture user's password. Required for any user except `anonymous`. | none |
 | `users[].pages` | The same page entries as the flat format | required |
 

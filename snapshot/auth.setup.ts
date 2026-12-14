@@ -7,14 +7,14 @@ import { ANONYMOUS, AUTH_DIR, authFile, loadConfig } from './config';
 
 const { login, users } = loadConfig();
 
-for (const { user, password } of users) {
+for (const { user, username, password } of users) {
   if (user === ANONYMOUS) {
     continue;
   }
 
   setup(`login ${user}`, async ({ page }) => {
     await page.goto(login.path);
-    await page.locator(login.username).fill(user);
+    await page.locator(login.username).fill(username ?? user);
     await page.locator(login.password).fill(password ?? '');
     await page.locator(login.submit).click();
 
