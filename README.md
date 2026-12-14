@@ -30,7 +30,6 @@ this repo, every 30 minutes
 - `site/`: the overview build (plain PHP + Twig, ITK Aarhus design system).
 - `examples/`: files a project copies, at the paths they have in a project.
 - `projects.json`: the only projects the overview checks and shows.
-- `plan.md`: the design, its decisions and the rejected alternatives.
 
 Only **public repos** take part: a listed repo that isn't public is shown as
 "skipped (not public)" and nothing of it is published. No secrets need to be
@@ -158,9 +157,6 @@ out. Other projects set the fields that differ:
 | `login.submit` | Submit button | `#edit-submit` |
 | `login.loggedIn` | A selector that only exists after logging in | `body.user-logged-in` |
 
-Fixture passwords are public (they're in `pages.json` in a public repo). See
-the [security checklist](#security-checklist).
-
 ### Custom specs
 
 For interactive states (an open menu, form errors, a dialog) add
@@ -250,53 +246,19 @@ task visual-regression:screenshots BASE_URL=http://my-project.local.itkdev.dk BA
 | `removed` | In the baseline but not taken any more. |
 | `unchanged` | Identical within Playwright's per-pixel threshold (0.2). |
 
-A snapshot's comparison is fixed when it's taken. After a [tooling
-update](#tooling-updates), re-run a ref manually to refresh it.
+A snapshot's comparison is fixed when it's taken. Re-run a ref manually to
+refresh it.
 
 Each project keeps the snapshots of its 5 newest tags plus one per open
 release branch. The overview links each tag to the one before it (history)
 for as long as both are kept.
-
-## Tooling updates
-
-There are no tooling versions: every project uses `snapshot.yml@main`, and a
-merge to `main` here reaches all projects at their next run. Test changes on
-one project before merging.
-
-A baseline and the release branch compared with it should be screenshotted
-with the same Playwright version and threshold. When they weren't, the job
-logs a warning and the overview shows a notice on that comparison, since the
-changes may come from the tooling rather than the site. So after upgrading
-Playwright or changing the threshold:
-
-1. Re-run each project's workflow for its latest tag (the baseline).
-2. Re-run it for each open release branch.
 
 ## Fixtures checklist
 
 - [ ] All data is fake: no real names, emails, addresses or internal URLs.
 - [ ] The pages in `pages.json` exist in the fixtures, with stable content
       (no "today", random order or live feeds, or mask them).
-- [ ] Fixture users exist only in fixtures (see below).
-- [ ] The install task works on a clean CI runner and the site answers on
-      the runner when it's done.
-
-## Security checklist
-
-- [ ] Only repos in `projects.json` are shown. Changes go through a reviewed
-      PR, and the build skips repos that aren't public.
-- [ ] Logged-in pages are screenshotted only as **fixture users** on fixture
-      content.
-- [ ] **Fixture users never exist on any reachable environment** (production,
-      staging, test servers). Their passwords are public.
-- [ ] Backend screenshots are public. Leave out or mask anything showing
-      module versions, server paths or configuration (status reports,
-      "available updates").
-- [ ] Project workflows trigger only on `release/**`, version tags and
-      `workflow_dispatch`. Never `pull_request_target` or fork PRs.
-- [ ] Only trusted maintainers can merge to `main` here: `main` is what
-      projects run with write access.
-- [ ] Workflows never print env vars or config dumps; CI logs are public.
+- [ ] Fixture users exist only in fixtures.
 
 ## Maintaining this repo
 
@@ -307,8 +269,8 @@ Playwright or changing the threshold:
 - `site.yml` runs every 30 minutes, on pushes to `projects.json` or `site/`,
   and manually. A manual run with a project (`owner/repo`) re-downloads that
   project's snapshots instead of using the cache.
-- `keepalive.yml` re-enables the scheduled workflows monthly, since GitHub
-  disables schedules after 60 days without activity.
+- GitHub disables scheduled workflows after 60 days without activity in the
+  repo. If that happens, enable *Overview site* again under Actions.
 - The overview's look comes from the ITK Aarhus design system, whose CSS and
   emblems are copied into `site/public-assets/design-system/`. Its
   `README.md` says which version and how to update.
@@ -337,7 +299,6 @@ site, but not yet on GitHub:
 | A wrong fixture password fails the job | The job fails with `login failed for <user>`. |
 | Pruning keeps 5 tags and drops closed release branches | Check the `visual-snapshots` assets after a branch is deleted. |
 | The overview deploys and skips unchanged scheduled runs | A scheduled run without new snapshots skips the deploy steps. |
-| `keepalive.yml` resets the 60-day timer | The schedule keeps running past 60 days without commits. If not, switch to a monthly commit. |
 
 Verified locally: comparison against the baseline with the snapshot path
 template, diff images when the page height changes, the pixel count, the

@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 
 // Changing anything here that affects rendering or comparison makes new
 // snapshots differ from baselines taken before: re-snapshot each project's
-// latest tag afterwards (see the README).
+// latest tag afterwards.
 
 /** Per-pixel colour threshold from package.json; also recorded in manifest.json by results.mjs. */
 const { threshold } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).visualRegression;
