@@ -66,6 +66,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      # ITK's Docker setups run PHP as ${COMPOSE_USER:-deploy}; as the runner
+      # user it can write to the checkout (e.g. create vendor/).
+      COMPOSE_USER: runner
       KIND: ${{ needs.resolve.outputs.kind }}
       VERSION: ${{ needs.resolve.outputs.version }}
     steps:

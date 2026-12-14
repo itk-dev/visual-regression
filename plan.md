@@ -516,7 +516,9 @@ Steps:
    `screenshots/` into `baseline/`. If there is none, continue without one:
    every shot becomes `added`.
 4. **Start the site** with fixtures, using `start-command`: the project's
-   existing install task, the same one its other CI tests use.
+   existing install task, the same one its other CI tests use. The job sets
+   `COMPOSE_USER: runner`, as ITK's Drupal `site.yaml` template does, so the
+   PHP container of ITK's Docker setups can write to the checkout.
 5. **Take screenshots and compare** by running `.vr/snapshot/run.sh`, the same
    script `visual-regression:screenshots` runs locally. It:
    - copies `tests/visual/` into `.vr/snapshot/project/`,
