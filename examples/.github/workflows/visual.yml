@@ -20,5 +20,6 @@ jobs:
       ref: ${{ inputs.ref || github.ref_name }}
       # The project's install-with-fixtures task, also used by its other CI tests.
       start-command: task site:install
-      # Where the site answers on the CI runner.
-      base-url: http://localhost:8080
+      # Only needed without ITK's Docker setup: by default the address is found
+      # from the port Docker gives the nginx service.
+      # base-url: http://localhost:8080

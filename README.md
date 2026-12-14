@@ -52,7 +52,9 @@ set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
 3. **Adjust `.github/workflows/visual.yml`:**
    - `start-command`: the project's existing task that installs the site with
      fixtures and starts it (the one its other CI tests use).
-   - `base-url`: where the site answers on the CI runner.
+   - `base-url`: leave it out for ITK's Docker setup; the address is then
+     found from the port Docker gives the `nginx` service (container port
+     8080). Set it only when the site answers somewhere else on the runner.
 4. **Extend `tests/visual/pages.json`** with the project's own pages (see
    [Defining what to screenshot](#defining-what-to-screenshot)).
 5. **Check release scripts.** The workflow creates a pre-release, and with it
@@ -290,7 +292,7 @@ uses the new version, or re-snapshot the latest tag manually.
       (no "today", random order or live feeds, or mask them).
 - [ ] Fixture users exist only in fixtures (see below).
 - [ ] The install task works on a clean CI runner and the site answers on
-      `base-url` when it's done.
+      the runner when it's done.
 
 ## Security checklist
 

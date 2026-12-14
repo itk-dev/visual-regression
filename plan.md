@@ -97,7 +97,7 @@ cp -r visual-regression/examples/. my-project/
 | `examples/.github/workflows/visual.yml` | The caller workflow (see 1.2), pinned to the current tooling version. |
 | `examples/tests/visual/pages.json` | A starter list with the frontpage as a full page and the `<footer>` element (see 1.3). |
 
-After copying, a project only adjusts `start-command` and `base-url` in
+After copying, a project only adjusts `start-command` (and `base-url` without ITK's Docker setup) in
 `visual.yml`, and extends `pages.json` with its own paths.
 
 The release process updates the version in `examples/.github/workflows/visual.yml`
@@ -130,7 +130,7 @@ example is always copy-ready with the latest version.
 | | What | Notes |
 |---|---|---|
 | Required | An entry in `projects.json` in the shared repo | A PR to the shared repo; this is what makes the project appear on the overview. The repo must be public. |
-| Required | `.github/workflows/visual.yml` | Copied from the shared repo's `examples/`; adjust `start-command` and `base-url` (see 1.2). |
+| Required | `.github/workflows/visual.yml` | Copied from the shared repo's `examples/`; adjust `start-command` (see 1.2). |
 | Required | `tests/visual/pages.json` | Copied from `examples/` (frontpage + footer); extend with the project's own paths (see 1.3). |
 | Existing | An install-with-fixtures task (assumed `task site:install`; it varies between projects) | Already used by other CI tests; passed as `start-command`. |
 | Recommended | `visual-regression:screenshots` task in `Taskfile.yml` | Run the screenshots locally exactly as CI does (see 1.4). |
@@ -230,7 +230,7 @@ jobs:
     with:
       ref: ${{ inputs.ref || github.ref_name }}
       start-command: task site:install  # the project's existing install-with-fixtures task (also used by other CI tests)
-      base-url: http://localhost:8080   # where the site answers on the CI runner
+      # base-url: only without ITK's Docker setup (see 1.5)
 ```
 
 `workflow_dispatch` is used to **backfill** a baseline, e.g. to snapshot the
@@ -493,7 +493,10 @@ Inputs:
 - `ref`
 - `start-command`, default `task site:install`. Projects vary, so each
   project's `visual.yml` sets it explicitly.
-- `base-url`
+- `base-url`, optional. **Decided:** when it's left out, the address is found
+  after the start command with `docker compose port nginx 8080`: ITK's Docker
+  setups publish nginx's port 8080 on a random host port, and Traefik doesn't
+  run in CI. Without an `nginx` service the job fails and asks for `base-url`.
 
 The Playwright version is fixed by the tooling version.
 
@@ -862,7 +865,7 @@ this file.
    - The keep-alive for the schedule.
 8. **Roll out:** write an onboarding README:
    - copy `examples/`,
-   - adjust `start-command`, `base-url` and `pages.json`,
+   - adjust `start-command` (and `base-url` if needed) and `pages.json`,
    - add a `projects.json` entry,
    - optional specs, the `visual-regression:screenshots` task, `.vr/` in
      `.gitignore`, Dependabot,

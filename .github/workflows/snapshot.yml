@@ -17,9 +17,11 @@ on:
         type: string
         default: task site:install
       base-url:
-        description: Where the site answers on the runner
+        description: >-
+          Where the site answers on the runner. Leave it out for ITK Docker
+          setups: it's then found from the port Docker gave the nginx service.
         type: string
-        default: http://localhost:8080
+        default: ''
 
 env:
   # The version of this repo the job checks out. A reusable workflow can't
@@ -119,14 +121,27 @@ jobs:
       - name: Start the site
         env:
           START_COMMAND: ${{ inputs.start-command }}
-          BASE_URL: ${{ inputs.base-url }}
+          BASE_URL_INPUT: ${{ inputs.base-url }}
         run: |
           bash -c "$START_COMMAND"
-          curl --silent --show-error --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$BASE_URL"
+
+          # ITK Docker setups publish nginx's port 8080 on a random host port
+          # (Traefik routes to it locally, but doesn't run in CI).
+          base_url=$BASE_URL_INPUT
+          if [ -z "$base_url" ]; then
+            address=$(docker compose port nginx 8080 2>/dev/null | head -n 1 || true)
+            if [ -z "$address" ]; then
+              echo "::error::No nginx service with port 8080 found; set base-url in the caller workflow"
+              exit 1
+            fi
+            base_url="http://localhost:${address##*:}"
+          fi
+          echo "Site: $base_url"
+          echo "BASE_URL=$base_url" >> "$GITHUB_ENV"
+          curl --silent --show-error --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$base_url"
 
       - name: Take screenshots and compare
         env:
-          BASE_URL: ${{ inputs.base-url }}
           VR_PROJECT: ${{ github.repository }}
           VR_REF: ${{ inputs.ref }}
           VR_TOOLING: ${{ env.TOOLING_REF }}
