@@ -24,6 +24,8 @@ on:
         default: ''
 
 jobs:
+  # Works out what kind of ref this is (release branch or tag) and its version,
+  # without any permissions. Anything that isn't X.Y.Z is skipped.
   resolve:
     runs-on: ubuntu-latest
     permissions: {}
@@ -36,6 +38,7 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
         run: |
+          # release/1.2.3 → release 1.2.3; 1.2.3 or v1.2.3 → tag 1.2.3.
           case "$REF" in
             release/*) kind=release; version=${REF#release/} ;;
             v*) kind=tag; version=${REF#v} ;;
@@ -46,33 +49,41 @@ jobs:
             echo "::notice::Skipping '$REF': not release/X.Y.Z or an X.Y.Z tag"
             exit 0
           fi
+          # Passed on to the snapshot job.
           echo "kind=$kind" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  # Takes the screenshots, compares them with the previous tag's snapshot and
+  # uploads the result. Only this job may write (to the project's releases).
   snapshot:
     needs: resolve
     if: needs.resolve.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # A newer push to the same ref cancels a run that is still going.
     concurrency:
       group: visual-${{ inputs.ref }}
       cancel-in-progress: true
     env:
+      # The gh CLI acts on the calling project's repo with the job's token.
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       # ITK's Docker setups run PHP as ${COMPOSE_USER:-deploy}; as the runner
       # user it can write to the checkout (e.g. create vendor/).
       COMPOSE_USER: runner
+      # From the resolve job; used to name the zip.
       KIND: ${{ needs.resolve.outputs.kind }}
       VERSION: ${{ needs.resolve.outputs.version }}
     steps:
+      # The project at the ref being snapshotted.
       - name: Check out the project
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
+      # This repo's snapshot tooling, in .vr/.
       - name: Check out the tooling
         uses: actions/checkout@v7
         with:
@@ -81,6 +92,8 @@ jobs:
           path: .vr
           persist-credentials: false
 
+      # Old tags (e.g. when backfilling a baseline) may have no tests/visual/;
+      # their specs are then taken from the default branch.
       - name: Use the default branch's specs if the ref has none
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -96,11 +109,14 @@ jobs:
           echo "VR_SPECS_FROM=$DEFAULT_BRANCH" >> "$GITHUB_ENV"
           echo "::notice::No tests/visual/ in this ref, using the one from $DEFAULT_BRANCH"
 
+      # Downloads the snapshot of the highest tag below this version, which
+      # run.sh compares against. Without one, every screenshot is "added".
       - name: Fetch the baseline
         run: |
           # The highest tag snapshot below this version.
           tags=$(gh release view visual-snapshots --json assets --jq '.assets[].name' 2>/dev/null \
             | sed -nE 's/^vr--tag--([0-9]+\.[0-9]+\.[0-9]+)\.zip$/\1/p' || true)
+          # Sort the tags and this version together; the baseline is the one just before it.
           baseline=$({ echo "$tags"; echo "$VERSION"; } | sort -V -u \
             | awk -v v="$VERSION" '$0 == v { print prev; exit } { prev = $0 }')
           if [ -z "$baseline" ]; then
@@ -111,16 +127,20 @@ jobs:
           gh release download visual-snapshots --pattern "vr--tag--$baseline.zip" --dir "$RUNNER_TEMP"
           echo "BASELINE_ZIP=$RUNNER_TEMP/vr--tag--$baseline.zip" >> "$GITHUB_ENV"
 
+      # Most projects' start commands use Task (e.g. task site:install).
       - name: Install Task
         uses: arduino/setup-task@v3.0.0
         with:
           repo-token: ${{ github.token }}
 
+      # Installs and starts the site with fixtures, finds its address and
+      # waits until it answers.
       - name: Start the site
         env:
           START_COMMAND: ${{ inputs.start-command }}
           BASE_URL_INPUT: ${{ inputs.base-url }}
         run: |
+          # The project's own install command, from its visual.yml.
           bash -c "$START_COMMAND"
 
           # ITK Docker setups publish nginx's port 8080 on a random host port
@@ -134,22 +154,28 @@ jobs:
             fi
             base_url="http://localhost:${address##*:}"
           fi
+          # Passed on to run.sh, then wait up to a minute for the site to answer.
           echo "Site: $base_url"
           echo "BASE_URL=$base_url" >> "$GITHUB_ENV"
           curl --silent --show-error --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors "$base_url"
 
+      # Runs Playwright in its Docker image and writes screenshots/, diffs/
+      # and manifest.json. Fails on real errors, not on changed screenshots.
       - name: Take screenshots and compare
         env:
           VR_PROJECT: ${{ github.repository }}
           VR_REF: ${{ inputs.ref }}
         run: .vr/snapshot/run.sh
 
+      # One zip per snapshot: vr--release--1.2.3.zip or vr--tag--1.2.2.zip.
       - name: Zip
         run: |
           zip="$RUNNER_TEMP/vr--$KIND--$VERSION.zip"
           (cd .vr/snapshot && zip -qr "$zip" screenshots diffs manifest.json)
           echo "ZIP=$zip" >> "$GITHUB_ENV"
 
+      # Stores the zip on the project's visual-snapshots pre-release, which is
+      # created on the first run. A zip of the same name is replaced.
       - name: Upload
         run: |
           # Two runs for different refs may both try to create the release.
@@ -157,8 +183,11 @@ jobs:
             || gh release create visual-snapshots --prerelease --title 'Visual snapshots' \
               --notes 'Visual regression snapshots, managed by itk-dev/visual-regression. Do not edit.' \
             || true
+          # --clobber replaces the previous zip for this release branch or tag.
           gh release upload visual-snapshots "$ZIP" --clobber
 
+      # Keeps the release small: the 5 newest tag snapshots, and snapshots of
+      # release branches that still exist.
       - name: Prune
         run: |
           # Only vr--* assets are ever touched.
