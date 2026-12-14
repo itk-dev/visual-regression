@@ -23,7 +23,7 @@ for (const group of loadConfig().users) {
         if (entry.waitFor) {
           await page.locator(entry.waitFor).first().waitFor();
         }
-        await snap(page, entry.name, { element: entry.selector, fullPage: entry.fullPage, mask: entry.mask });
+        await snap(page, entry.name, { element: entry.selector ?? undefined, fullPage: entry.fullPage, mask: entry.mask });
       });
     }
   });

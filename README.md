@@ -102,10 +102,28 @@ optional Playwright specs, or both.
 |---|---|---|
 | `name` | Image name, unique per user. Letters, digits, `_` and single `-`. | required |
 | `path` | URL path relative to `base-url`; must exist in the fixture data | required |
-| `selector` | Screenshot only this element (the first match) | whole page |
+| `selector` | Screenshot only this element (the first match); `null` for the whole page | the top-level `selector`, or the whole page |
 | `fullPage` | `true` = full scroll height, `false` = visible viewport only | `true` |
 | `mask` | Selectors to paint over (dates, carousels, embeds) | none |
 | `waitFor` | Selector to wait for before the screenshot | none |
+
+**Only the main content:** a top-level `selector` applies to every page that
+doesn't set its own. With `"selector": "main"`, a change to the header or
+footer doesn't show up on every page, only in the shots of those elements:
+
+```json
+{
+  "selector": "main",
+  "pages": [
+    { "name": "frontpage", "path": "/" },
+    { "name": "header",    "path": "/", "selector": "header" },
+    { "name": "footer",    "path": "/", "selector": "footer" },
+    { "name": "full-page", "path": "/", "selector": null }
+  ]
+}
+```
+
+It applies to `pages.json` only; custom specs pass `element` to `snap()`.
 
 Each page is taken at two viewports, `desktop` (1280×800) and `mobile`
 (375×667), and saved as `<name>--<viewport>.png`. A page that doesn't answer

@@ -28,8 +28,11 @@ export interface PageEntry {
   name: string;
   /** URL path relative to the base URL. */
   path: string;
-  /** Screenshot only this element (the first match). */
-  selector?: string;
+  /**
+   * Screenshot only this element (the first match). Defaults to the
+   * top-level selector in pages.json; null takes the whole page.
+   */
+  selector?: string | null;
   /** Full scroll height (default) or only the visible viewport. */
   fullPage?: boolean;
   /** Selectors to paint over. */
@@ -128,6 +131,9 @@ export function loadConfig(): VisualConfig {
   if (raw.pages && raw.users) {
     throw new Error('pages.json: use either "pages" or "users", not both');
   }
+  if (raw.selector !== undefined && typeof raw.selector !== 'string') {
+    throw new Error('pages.json: the top-level "selector" must be a string');
+  }
 
   const groups: any[] = raw.users ?? [{ user: ANONYMOUS, pages: raw.pages ?? [] }];
   if (!Array.isArray(groups)) {
@@ -164,7 +170,12 @@ export function loadConfig(): VisualConfig {
       }
     }
 
-    return { user: group.user, username: group.username, password: group.password, pages };
+    // The top-level selector (e.g. "main") applies to pages that don't set their own.
+    const withDefaults = pages.map((page: PageEntry) =>
+      'selector' in page || raw.selector === undefined ? page : { ...page, selector: raw.selector },
+    );
+
+    return { user: group.user, username: group.username, password: group.password, pages: withDefaults };
   });
 
   cached = { login: { ...LOGIN_DEFAULTS, ...raw.login }, users };
