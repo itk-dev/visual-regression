@@ -15,7 +15,9 @@ use the tooling. Adding or removing a project is a reviewed PR to
 
 ```
 developer, on release/X.Y.Z with the site running on fixtures
-  ├─ task visual:release    screenshot → tests/visual/snapshots/X.Y.Z/,
+  ├─ task visual:release    the visual-regression compose service (this
+  │                         repo's Docker image) screenshots the site
+  │                         → tests/visual/snapshots/X.Y.Z/,
   │                         compared with the previous release folder
   ├─ task visual:baseline   tests/visual/snapshots/baseline → X.Y.Z
   └─ commit tests/visual/snapshots/
@@ -71,8 +73,22 @@ releases only once.
    cp -rn /tmp/visual-regression/examples/. .
    ```
 
-   This adds `.github/workflows/visual.yml` (the release PR check) and
-   `tests/visual/pages.json`.
+   This adds:
+   - `docker-compose.visual.yml`: the `visual-regression` service, which runs
+     the tooling's Docker image (built from this repo's
+     [`Dockerfile`](Dockerfile)) with the project mounted. Nothing else of the
+     tooling is added to the project.
+   - `.github/workflows/visual.yml`: the release PR check.
+   - `tests/visual/pages.json`: what to screenshot.
+
+   Include the compose file where the project includes its other compose
+   files, e.g. in `docker-compose.override.yml`:
+
+   ```yaml
+   include:
+     - docker-compose.visual.yml
+   ```
+
 3. **Add the tasks** to the project's `Taskfile.yml`. `visual:release` should
    first reset the site to fixture data, with the project's own task:
 
@@ -82,26 +98,16 @@ releases only once.
        cmds:
          # Reset the site to fixture data first, e.g.:
          # - task fixtures:load
-         - >-
-           docker run --rm --init --ipc=host --pull always --platform linux/amd64
-           --network container:$(docker compose ps -q nginx)
-           --user $(id -u):$(id -g) --volume $PWD:/project
-           ghcr.io/itk-dev/visual-regression release {{.CLI_ARGS}}
+         - task compose -- run --rm visual-regression release {{.CLI_ARGS}}
 
      visual:baseline:
        desc: Point the baseline at the newest release folder (or the one given)
        cmds:
-         - >-
-           docker run --rm --pull always --platform linux/amd64
-           --user $(id -u):$(id -g) --volume $PWD:/project
-           ghcr.io/itk-dev/visual-regression baseline {{.CLI_ARGS}}
+         - task compose -- run --rm visual-regression baseline {{.CLI_ARGS}}
    ```
 
-   The tooling runs from a Docker image built from this repo
-   ([`Dockerfile`](Dockerfile)), so nothing of it is added to the project.
-   `--pull always` fetches the newest version on every run. The image joins
-   the network of the project's `nginx` container and screenshots
-   `http://localhost:8080` there.
+   The service screenshots the site at `http://nginx:8080` on the project's
+   `app` network, and fetches the newest image on every run.
 4. **Collapse the screenshots in PRs** (optional), in `.gitattributes`:
 
    ```
@@ -168,18 +174,22 @@ branch, so the next release is compared with it.
 ### Rendering the same on every machine
 
 Screenshots from different machines are compared, so they must render
-alike. The tasks run the image as `linux/amd64` everywhere, like GitHub's
-runners. On Apple Silicon, Docker Desktop emulates that (enable "Use Rosetta
+alike. The image is published for `linux/amd64` only, like GitHub's
+runners, so every machine runs the same browser build. On Apple Silicon, Docker Desktop emulates that (enable "Use Rosetta
 for x86_64/amd64 emulation" in its settings); it's slower than native. Each
 folder records the CPU architecture, and a comparison across different ones
 is flagged.
 
 ### Other setups
 
-The tasks assume ITK's Docker setup: an `nginx` service answering on port
-8080 in its container. For another service, change `nginx` in the task. For
-a site elsewhere, drop `--network container:…` and pass its address, e.g.
-`--network host --env BASE_URL=http://localhost:8000`.
+The service assumes ITK's Docker setup: an `nginx` service answering on
+port 8080 on the `app` network. For another address, set `BASE_URL` in
+`docker-compose.visual.yml`:
+
+```yaml
+    environment:
+      - BASE_URL=http://web:80
+```
 
 ### Screenshotting an earlier version
 

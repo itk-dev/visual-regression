@@ -11,8 +11,8 @@
 # newest release folder (baseline).
 #
 # Environment:
-#   BASE_URL  where the site answers (default http://localhost:8080: the
-#             tasks run the image in the network of the nginx container)
+#   BASE_URL  where the site answers (default http://nginx:8080: the nginx
+#             service on the project's app network)
 set -euo pipefail
 
 # How many release folders the project keeps.
@@ -64,7 +64,7 @@ release() {
     | awk -v v="$version" '$0 == v { print prev; exit } { prev = $0 }')
 
   # Stop early with a clear message if the site isn't there.
-  export BASE_URL=${BASE_URL:-http://localhost:8080}
+  export BASE_URL=${BASE_URL:-http://nginx:8080}
   curl --silent --output /dev/null --max-time 30 "$BASE_URL" \
     || die "the site doesn't answer at $BASE_URL: start it first"
 

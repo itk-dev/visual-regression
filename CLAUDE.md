@@ -3,7 +3,8 @@
 See README.md for how the tooling and the overview work.
 
 - `snapshot/` is built into a Docker image (`Dockerfile`; `vr.sh` is its entry
-  point) that each project's `visual:*` tasks run with the project mounted at
+  point) that each project runs as a compose service
+  (`examples/docker-compose.visual.yml`) with the project mounted at
   `/project`. `.github/workflows/check.yml` runs `check.sh` on release PRs.
   Projects use the newest image and `check.yml@main` (there are no tooling
   versions), so a merge reaches every project at its next run. Anything that changes rendering or

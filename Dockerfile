@@ -1,12 +1,11 @@
-# The visual regression tooling, run by each project's visual:* tasks:
+# The visual regression tooling. Projects run it as a compose service (see
+# examples/docker-compose.visual.yml) from their visual:* tasks:
 #
-#   docker run --rm --init --ipc=host --platform linux/amd64 \
-#     --network container:$(docker compose ps -q nginx) \
-#     --user $(id -u):$(id -g) --volume $PWD:/project \
-#     <image> release [X.Y.Z]
+#   docker compose run --rm visual-regression release [X.Y.Z]
 #
 # The project is mounted at /project; the screenshots are written to its
-# tests/visual/snapshots/. See README.md.
+# tests/visual/snapshots/. The site is screenshotted at http://nginx:8080 on
+# the project's app network. See README.md.
 
 # Must match @playwright/test in snapshot/package.json (checked below): the
 # browser and its rendering come from this image.
@@ -29,12 +28,15 @@ RUN npm ci --no-audit --no-fund --loglevel=error \
 
 COPY snapshot/ ./
 
-# The tasks run the image as the developer's user, so it can write to the
-# project. Each run writes its working files (the copied specs, the previous
-# release's screenshots, the results) next to the tooling, so that user must
-# be able to create them here; git must accept the mounted project whoever
-# owns it; and HOME must be writable.
-RUN chmod a+rwx /tooling \
+# Projects run the image as ${COMPOSE_USER:-deploy}, like their phpfpm
+# service, so the files it writes in the project are theirs. "deploy" has
+# uid 1000, as in the itkdev images (here it shares it with "ubuntu").
+# Each run writes its working files (the copied specs, the previous release's
+# screenshots, the results) next to the tooling, so any user must be able to
+# create them here; git must accept the mounted project whoever owns it; and
+# HOME must be writable.
+RUN useradd --non-unique --uid 1000 --gid 1000 --no-create-home deploy \
+  && chmod a+rwx /tooling \
   && git config --system --add safe.directory '*'
 ENV HOME=/tmp NPM_CONFIG_UPDATE_NOTIFIER=false
 
