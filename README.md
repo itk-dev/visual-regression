@@ -29,8 +29,9 @@ this repo, every 30 minutes (site.yml)
   default branch and its release branches → static site on Pages
 ```
 
-- `snapshot/`: the tooling: `vr.sh`, run by the project's tasks, and
-  `check.sh`, run by the release PR check.
+- `snapshot/`: the tooling: `vr.sh`, run by the project's tasks from the
+  Docker image built by the [`Dockerfile`](Dockerfile), and `check.sh`, run by
+  the release PR check.
 - `site/`: the overview build (plain PHP + Twig, ITK Aarhus design system).
 - `examples/`: files a project copies, at the paths they have in a project.
 - `projects.json`: the only projects the overview shows.
@@ -81,32 +82,35 @@ releases only once.
        cmds:
          # Reset the site to fixture data first, e.g.:
          # - task fixtures:load
-         - task: visual:tooling
-         - .vr/snapshot/vr.sh release {{.CLI_ARGS}}
+         - >-
+           docker run --rm --init --ipc=host --pull always --platform linux/amd64
+           --network container:$(docker compose ps -q nginx)
+           --user $(id -u):$(id -g) --volume $PWD:/project
+           ghcr.io/itk-dev/visual-regression release {{.CLI_ARGS}}
 
      visual:baseline:
        desc: Point the baseline at the newest release folder (or the one given)
        cmds:
-         - task: visual:tooling
-         - .vr/snapshot/vr.sh baseline {{.CLI_ARGS}}
-
-     visual:tooling:
-       internal: true
-       cmds:
-         - git -C .vr pull --quiet --ff-only 2>/dev/null || { rm -rf .vr && git clone --quiet --depth 1 https://github.com/itk-dev/visual-regression .vr; }
+         - >-
+           docker run --rm --pull always --platform linux/amd64
+           --user $(id -u):$(id -g) --volume $PWD:/project
+           ghcr.io/itk-dev/visual-regression baseline {{.CLI_ARGS}}
    ```
 
-   The tooling is cloned into `.vr/` and updated on every run.
-4. **Ignore the tooling and collapse the screenshots in PRs:**
+   The tooling runs from a Docker image built from this repo
+   ([`Dockerfile`](Dockerfile)), so nothing of it is added to the project.
+   `--pull always` fetches the newest version on every run. The image joins
+   the network of the project's `nginx` container and screenshots
+   `http://localhost:8080` there.
+4. **Collapse the screenshots in PRs** (optional), in `.gitattributes`:
 
-   ```sh
-   echo '/.vr/' >> .gitignore
-   echo 'tests/visual/snapshots/** linguist-generated=true' >> .gitattributes
+   ```
+   tests/visual/snapshots/** linguist-generated=true
    ```
 
-   `linguist-generated` collapses the images in PR diffs (they can still be
-   opened). To ask the project lead to review visual changes, add them as code
-   owner of the baseline link in `.github/CODEOWNERS`:
+   This collapses the images in PR diffs (they can still be opened). To ask
+   the project lead to review visual changes, add them as code owner of the
+   baseline link in `.github/CODEOWNERS`:
 
    ```
    /tests/visual/snapshots/baseline @their-github-user
@@ -164,37 +168,31 @@ branch, so the next release is compared with it.
 ### Rendering the same on every machine
 
 Screenshots from different machines are compared, so they must render
-alike. `vr.sh` runs Playwright's Docker image as `linux/amd64` everywhere,
-like GitHub's runners. On Apple Silicon, Docker Desktop emulates that (enable
-"Use Rosetta for x86_64/amd64 emulation" in its settings); it's slower than
-native. Each folder records the CPU architecture, and a comparison across
-different ones is flagged.
+alike. The tasks run the image as `linux/amd64` everywhere, like GitHub's
+runners. On Apple Silicon, Docker Desktop emulates that (enable "Use Rosetta
+for x86_64/amd64 emulation" in its settings); it's slower than native. Each
+folder records the CPU architecture, and a comparison across different ones
+is flagged.
 
-### Options
+### Other setups
 
-`vr.sh` reads these environment variables, e.g.
-`VR_SERVICE=web task visual:release`:
-
-| Variable | Meaning | Default |
-|---|---|---|
-| `VR_SERVICE` | The compose service the site answers on | `nginx` |
-| `VR_PORT` | Its port inside the container | `8080` |
-| `BASE_URL` | Screenshot this address on the host network instead | |
-| `VR_PLATFORM` | The Playwright image's platform | `linux/amd64` |
-| `VR_SPECS_DIR` | The specs to run | `tests/visual` |
+The tasks assume ITK's Docker setup: an `nginx` service answering on port
+8080 in its container. For another service, change `nginx` in the task. For
+a site elsewhere, drop `--network container:…` and pass its address, e.g.
+`--network host --env BASE_URL=http://localhost:8000`.
 
 ### Screenshotting an earlier version
 
-A tag from before the project used the tooling has no `tests/visual/`. Run it
-with the default branch's specs:
+A tag from before the project used the tooling has no `tests/visual/`. Take
+the default branch's specs along:
 
 ```sh
-mkdir -p /tmp/vr-specs && git archive develop tests/visual | tar -x -C /tmp/vr-specs
 git switch --detach 1.2.3
+git checkout develop -- tests/visual   # the specs, staged in this checkout
 # start the site and load fixtures
-VR_SPECS_DIR=/tmp/vr-specs/tests/visual task visual:release -- 1.2.3
+task visual:release -- 1.2.3
 task visual:baseline -- 1.2.3
-git switch develop       # the new, uncommitted folder comes along
+git switch develop                     # the new folder comes along, uncommitted
 git add tests/visual/snapshots && git commit -m "Add the screenshots of 1.2.3"
 ```
 
@@ -324,8 +322,8 @@ test('media dialog', async ({ page }) => {
 });
 ```
 
-Neither import is installed in the project. The specs are copied into
-`.vr/snapshot/` and run there, with this repo's Playwright version.
+Neither import is installed in the project. The specs are copied into the
+image's tooling and run there, with its Playwright version.
 
 ### Guidelines
 

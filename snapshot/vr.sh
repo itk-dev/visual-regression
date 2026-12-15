@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
-# Takes a release's screenshots and manages the project's snapshot folders.
-# Run from the project root by the project's visual:* tasks, with this repo
-# cloned in .vr/:
+# The image's entry point (see Dockerfile): takes a release's screenshots and
+# manages the project's snapshot folders. The project is mounted at /project
+# (the working directory), the tooling is in /tooling.
 #
-#   .vr/snapshot/vr.sh release [X.Y.Z]   screenshot the running site into
-#                                         tests/visual/snapshots/X.Y.Z/ and
-#                                         compare it with the previous release
-#   .vr/snapshot/vr.sh baseline [X.Y.Z]  point tests/visual/snapshots/baseline
-#                                         at a release folder
+#   release [X.Y.Z]   screenshot the site into tests/visual/snapshots/X.Y.Z/
+#                     and compare it with the previous release folder
+#   baseline [X.Y.Z]  point tests/visual/snapshots/baseline at a release folder
 #
 # The version defaults to the current release/X.Y.Z branch (release) or the
 # newest release folder (baseline).
 #
-# Environment (all optional):
-#   VR_SERVICE    the compose service the site answers on (default nginx)
-#   VR_PORT       its port inside the container (default 8080)
-#   BASE_URL      screenshot this address on the host network instead
-#   VR_PLATFORM   the Playwright image's platform (default linux/amd64, as
-#                 GitHub's runners, so every machine renders the same)
-#   VR_SPECS_DIR  the specs to run (default tests/visual)
-#
-# Runs on macOS too: bash 3.2 and BSD tools, so no arrays or GNU-only flags.
+# Environment:
+#   BASE_URL  where the site answers (default http://localhost:8080: the
+#             tasks run the image in the network of the nginx container)
 set -euo pipefail
 
 # How many release folders the project keeps.
@@ -28,12 +20,12 @@ KEEP=3
 
 VERSION_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
 
-# Where things are: this script's directory (the tooling), the project it's
-# run from, the specs to copy in and the project's snapshot folders.
+# Where things are: this script's directory (the tooling), the project, its
+# specs and its snapshot folders.
 snapshot_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 project_dir=$(pwd)
-specs_dir=${VR_SPECS_DIR:-$project_dir/tests/visual}
-snapshots=$project_dir/tests/visual/snapshots
+specs_dir=$project_dir/tests/visual
+snapshots=$specs_dir/snapshots
 
 # Prints a message and stops.
 die() {
@@ -44,12 +36,7 @@ die() {
 # The release folders, oldest first.
 versions() {
   [ -d "$snapshots" ] || return 0
-  for dir in "$snapshots"/*; do
-    name=$(basename "$dir")
-    if [ -d "$dir" ] && [ ! -L "$dir" ] && [[ $name =~ $VERSION_PATTERN ]]; then
-      echo "$name"
-    fi
-  done | sort -V
+  find "$snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$VERSION_PATTERN" | sort -V || true
 }
 
 # The folder the baseline link points at, if any.
@@ -76,25 +63,18 @@ release() {
   previous=$({ versions; echo "$version"; } | sort -V -u \
     | awk -v v="$version" '$0 == v { print prev; exit } { prev = $0 }')
 
-  # The site: by default the Playwright container joins the network of the
-  # project's nginx container, which works the same on Linux and macOS.
-  service=${VR_SERVICE:-nginx}
-  if [ -n "${BASE_URL:-}" ]; then
-    network=host
-  else
-    container=$(docker compose ps -q "$service" 2>/dev/null | head -n 1 || true)
-    [ -n "$container" ] || die "no running $service container: start the site first (or set BASE_URL)"
-    network="container:$container"
-    BASE_URL="http://localhost:${VR_PORT:-8080}"
-  fi
+  # Stop early with a clear message if the site isn't there.
+  export BASE_URL=${BASE_URL:-http://localhost:8080}
+  curl --silent --output /dev/null --max-time 30 "$BASE_URL" \
+    || die "the site doesn't answer at $BASE_URL: start it first"
 
-  # What manifest.json records: the project, the ref and commit, and the tooling's commit.
+  # What manifest.json records: the project, the ref and commit. VR_TOOLING,
+  # the tooling's commit, is set when the image is built.
   VR_PROJECT=$(git remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##' || true)
   VR_REF=$(git branch --show-current)
   VR_SHA=$(git rev-parse --short HEAD)
-  VR_TOOLING=$(git -C "$snapshot_dir" rev-parse --short HEAD 2>/dev/null || echo dev)
   VR_VERSION=$version
-  export BASE_URL VR_PROJECT VR_REF VR_SHA VR_TOOLING VR_VERSION
+  export VR_PROJECT VR_REF VR_SHA VR_VERSION
 
   # Start from a clean slate, then copy the project's specs in next to the
   # tooling (without the snapshots), so they run with its Playwright and its
@@ -114,28 +94,17 @@ release() {
     cp "$snapshots/$previous/manifest.json" previous-manifest.json
   fi
 
-  # The Playwright Docker image must match the @playwright/test version in
-  # package.json, so the browser and its rendering are the same on every run.
-  playwright=$(sed -nE 's/.*"@playwright\/test": *"([0-9.]+)".*/\1/p' package.json)
-  image="mcr.microsoft.com/playwright:v$playwright-noble"
-  platform=${VR_PLATFORM:-linux/amd64}
-
-  # Run Playwright and then results.mjs in that image:
-  # - as the current user, so the files it writes stay owned by them,
-  # - Playwright's exit code is ignored, since a changed screenshot fails its
-  #   test; results.mjs decides whether the run really failed.
-  echo "Screenshotting $BASE_URL ($service) as $version with Playwright $playwright on $platform"
+  echo "Screenshotting $BASE_URL as $version"
   if [ -n "$previous" ]; then
     echo "Comparing with $previous"
   else
     echo "No earlier release folder: every screenshot will be new"
   fi
-  docker run --rm --init --ipc=host --platform "$platform" --network "$network" \
-    --user "$(id -u):$(id -g)" \
-    -v "$snapshot_dir:/work" -w /work \
-    -e HOME=/tmp -e BASE_URL -e VR_PROJECT -e VR_REF -e VR_SHA -e VR_TOOLING -e VR_VERSION \
-    "$image" \
-    bash -c 'npm ci --no-audit --no-fund --loglevel=error && { npx playwright test || true; } && node results.mjs'
+
+  # Playwright's exit code is ignored, since a changed screenshot fails its
+  # test; results.mjs decides whether the run really failed.
+  npx playwright test || true
+  node results.mjs
 
   # Only a successful run gets here: replace the release folder with it.
   target=$snapshots/$version
@@ -145,8 +114,7 @@ release() {
 
   # Keep the newest release folders, and always the one the baseline points at.
   baseline=$(baseline_target)
-  total=$(versions | wc -l)
-  versions | awk -v keep="$KEEP" -v total="$total" 'NR <= total - keep' | while read -r old; do
+  versions | head -n "-$KEEP" | while read -r old; do
     if [ "$old" = "$baseline" ]; then
       echo "Keeping $old: it's the baseline"
     else
@@ -186,7 +154,7 @@ case "${1:-}" in
     baseline "$@"
     ;;
   *)
-    echo "usage: vr.sh release [X.Y.Z] | baseline [X.Y.Z]" >&2
+    echo "usage: release [X.Y.Z] | baseline [X.Y.Z]" >&2
     exit 2
     ;;
 esac

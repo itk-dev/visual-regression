@@ -2,11 +2,11 @@
 
 See README.md for how the tooling and the overview work.
 
-- `snapshot/` is cloned into each project's `.vr/` by its `visual:*` tasks
-  (`vr.sh`, run locally, also on macOS: bash 3.2 and BSD tools) and by
-  `.github/workflows/check.yml` on release PRs (`check.sh`, CI only).
-  Projects use it from `main` (there are no tooling versions), so a merge
-  reaches every project at its next run. Anything that changes rendering or
+- `snapshot/` is built into a Docker image (`Dockerfile`; `vr.sh` is its entry
+  point) that each project's `visual:*` tasks run with the project mounted at
+  `/project`. `.github/workflows/check.yml` runs `check.sh` on release PRs.
+  Projects use the newest image and `check.yml@main` (there are no tooling
+  versions), so a merge reaches every project at its next run. Anything that changes rendering or
   comparison (Playwright, threshold, platform) is flagged on comparisons with
   earlier releases.
 - Screenshots live in each project's `tests/visual/snapshots/X.Y.Z/`, with a
