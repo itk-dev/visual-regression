@@ -1,7 +1,7 @@
 {
   "name": "visual-regression-snapshot",
   "private": true,
-  "description": "Screenshot and compare tooling run by the itk-dev/visual-regression snapshot workflow",
+  "description": "Screenshot and compare tooling run by the visual:release task in each project",
   "license": "MIT",
   "visualRegression": {
     "threshold": 0.2

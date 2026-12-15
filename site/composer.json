@@ -6,8 +6,6 @@
     "require": {
         "php": ">=8.3",
         "ext-gd": "*",
-        "ext-zip": "*",
-        "symfony/http-client": "^7.3",
         "twig/twig": "^3.21"
     },
     "autoload": {

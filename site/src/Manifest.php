@@ -11,7 +11,7 @@ final class Manifest
 {
     public const array STATUSES = ['changed', 'added', 'removed', 'unchanged'];
 
-    // File names come from a project's zip; only these ever reach the site.
+    // File names come from a project's repo; only these ever reach the site.
     public const string FILE_PATTERN = '/^[A-Za-z0-9_-]+\.png$/';
 
     /**
@@ -36,11 +36,15 @@ final class Manifest
     {
         $data = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
 
-        if (1 !== ($data['schema'] ?? null)) {
-            throw new \RuntimeException('manifest.json: unsupported schema');
+        if (2 !== ($data['schema'] ?? null)) {
+            throw new \RuntimeException('manifest.json: unsupported schema (take the release\'s screenshots again)');
         }
         if (!is_array($data['head'] ?? null) || !is_array($data['shots'] ?? null) || !is_array($data['summary'] ?? null)) {
             throw new \RuntimeException('manifest.json: head, summary and shots are required');
+        }
+        $previous = $data['previous']['version'] ?? null;
+        if (null !== $previous && !preg_match('/^\d+\.\d+\.\d+$/', $previous)) {
+            throw new \RuntimeException('manifest.json: invalid previous version');
         }
         foreach ($data['shots'] as $shot) {
             if (!in_array($shot['status'] ?? null, self::STATUSES, true)
@@ -54,30 +58,32 @@ final class Manifest
     }
 
     /**
-     * The ref the snapshot was compared with.
+     * The release the snapshot was compared with.
      *
-     * @return string|null e.g. "1.2.2" or "v1.2.2", or null when there was no baseline
+     * @return string|null e.g. "1.2.2", or null for a project's first release
      */
-    public function baselineRef(): ?string
+    public function previousVersion(): ?string
     {
-        return $this->data['baseline']['ref'] ?? null;
+        return $this->data['previous']['version'] ?? null;
     }
 
     /**
-     * Whether the baseline was taken with another Playwright version or
-     * threshold, so changes may come from the tooling rather than the site.
+     * Whether the previous release was taken with another Playwright
+     * version, threshold or CPU architecture, so changes may come from the
+     * tooling rather than the site.
      *
-     * @return bool true if the baseline's tooling is known and differs
+     * @return bool true if the previous release's tooling differs
      */
-    public function baselineToolingDiffers(): bool
+    public function previousToolingDiffers(): bool
     {
-        $baseline = $this->data['baseline'] ?? null;
-        if (!isset($baseline['playwright'])) {
+        $previous = $this->data['previous'] ?? null;
+        if (null === $previous) {
             return false;
         }
 
-        return $baseline['playwright'] !== ($this->data['playwright'] ?? null)
-            || ($baseline['threshold'] ?? null) !== ($this->data['threshold'] ?? null);
+        return ($previous['playwright'] ?? null) !== ($this->data['playwright'] ?? null)
+            || ($previous['threshold'] ?? null) !== ($this->data['threshold'] ?? null)
+            || ($previous['arch'] ?? null) !== ($this->data['arch'] ?? null);
     }
 
     /**

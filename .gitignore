@@ -1,8 +1,8 @@
 # Snapshot tooling: dependencies and run output
 /snapshot/node_modules/
 /snapshot/project/
-/snapshot/baseline/
-/snapshot/baseline-manifest.json
+/snapshot/previous/
+/snapshot/previous-manifest.json
 /snapshot/screenshots/
 /snapshot/diffs/
 /snapshot/test-results/

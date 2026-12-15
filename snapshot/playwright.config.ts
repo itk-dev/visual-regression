@@ -3,8 +3,8 @@ import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 // Changing anything here that affects rendering or comparison makes new
-// snapshots differ from baselines taken before: re-snapshot each project's
-// latest tag afterwards.
+// screenshots differ from those of earlier releases. results.mjs records the
+// Playwright version and threshold, so such comparisons are flagged.
 
 /** Per-pixel colour threshold from package.json; also recorded in manifest.json by results.mjs. */
 const { threshold } = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).visualRegression;
@@ -19,8 +19,8 @@ const shots = ['pages.spec.ts', 'project/**/*.spec.ts'];
 export default defineConfig({
   testDir: '.',
   outputDir: 'test-results',
-  // toMatchSnapshot() compares against the unpacked baseline zip.
-  snapshotPathTemplate: '{testDir}/baseline/{arg}{ext}',
+  // toMatchSnapshot() compares against the previous release's screenshots.
+  snapshotPathTemplate: '{testDir}/previous/{arg}{ext}',
   updateSnapshots: 'none',
   fullyParallel: true,
   forbidOnly: true,

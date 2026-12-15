@@ -1,5 +1,6 @@
-# Builds the overview from every listed project's visual-snapshots assets
-# and deploys it to GitHub Pages.
+# Builds the overview from every listed project's release folders
+# (tests/visual/snapshots/ on its default and release branches) and deploys it
+# to GitHub Pages.
 name: Overview site
 
 on:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       project:
-        description: owner/repo to re-download (empty = use the cache for all)
+        description: owner/repo to convert again (empty = use the cache for all)
         required: false
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
           docker compose run --rm phpfpm composer install --working-dir=site --no-dev --no-interaction --no-progress
 
       # Only an optimisation: the build is stateless and can recreate
-      # everything from the projects' assets.
+      # everything from the projects' repos.
       - name: Restore the snapshot cache
         uses: actions/cache/restore@v6
         with:
@@ -56,7 +57,6 @@ jobs:
       - name: Build
         id: build
         env:
-          GITHUB_TOKEN: ${{ github.token }}
           PROJECT: ${{ inputs.project }}
         run: |
           # The container can't see $GITHUB_OUTPUT, so the build writes to a

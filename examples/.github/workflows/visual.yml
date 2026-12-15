@@ -1,25 +1,16 @@
-# Visual regression snapshots, see https://github.com/itk-dev/visual-regression
+# Visual regression check, see https://github.com/itk-dev/visual-regression
+#
+# On a release PR: fails until the release's screenshots are committed and
+# the baseline points at them, and comments what changed since the previous
+# release. The screenshots are taken locally with `task visual:release`.
 name: Visual regression
 
 on:
-  push:
-    branches: ['release/**']
-    tags: ['*.*.*', 'v*.*.*']
-  workflow_dispatch:
-    inputs:
-      ref:
-        description: Branch or tag to snapshot (e.g. 1.2.2 or release/1.2.3)
-        required: true
+  pull_request:
 
 jobs:
   visual:
-    uses: itk-dev/visual-regression/.github/workflows/snapshot.yml@main
+    uses: itk-dev/visual-regression/.github/workflows/check.yml@main
     permissions:
-      contents: write
-    with:
-      ref: ${{ inputs.ref || github.ref_name }}
-      # The project's install-with-fixtures task, also used by its other CI tests.
-      start-command: task site:install
-      # Only needed without ITK's Docker setup: by default the address is found
-      # from the port Docker gives the nginx service.
-      # base-url: http://localhost:8080
+      contents: read
+      pull-requests: write

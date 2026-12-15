@@ -11,7 +11,7 @@
   <p class="vr-lead">
     {{ manifest.summary.total }} screenshots · captured {{ manifest.capturedAt|date('Y-m-d H:i') }}
     {%- if manifest.data.head.sha %} · <a href="https://github.com/{{ project.repo }}/commit/{{ manifest.data.head.sha }}">{{ manifest.data.head.sha }}</a>{% endif %}
-    {%- if manifest.baselineRef %} · <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">changes since {{ manifest.baselineRef }}</a>{% endif %}
+    {%- if manifest.previousVersion %} · <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">changes since {{ manifest.previousVersion }}</a>{% endif %}
   </p>
 
   {% for user, names in groups %}

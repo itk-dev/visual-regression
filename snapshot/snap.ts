@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page, type PageScreenshotOptions } from '@playwright/test';
-import { ANONYMOUS, assertValidName, BASELINE_DIR, SCREENSHOTS_DIR } from './config';
+import { ANONYMOUS, assertValidName, PREVIOUS_DIR, SCREENSHOTS_DIR } from './config';
 
 /** Options for snap(). */
 export interface SnapOptions {
@@ -23,7 +23,7 @@ export interface ShotRecord {
   user: string;
   /** The Playwright project, i.e. the viewport ("desktop" or "mobile"). */
   viewport: string;
-  /** "added" without a baseline image, otherwise "compared". */
+  /** "added" without a previous image, otherwise "compared". */
   status: 'added' | 'compared';
   /** Playwright's error message when the comparison found a difference. */
   error?: string;
@@ -33,7 +33,7 @@ export interface ShotRecord {
 
 /**
  * Takes a screenshot once, saves it to screenshots/ and compares that same
- * image with the baseline. A difference doesn't fail the test by itself:
+ * image with the previous release's. A difference doesn't fail the test by itself:
  * results.mjs turns it into a "changed" shot.
  *
  * @param page - the page to screenshot
@@ -80,9 +80,9 @@ export async function snap(page: Page, name: string, options: SnapOptions = {}):
 
   const record: ShotRecord = { file, name, user, viewport, status: 'added' };
 
-  // Checked here rather than left to Playwright, so a missing baseline image
+  // Checked here rather than left to Playwright, so a missing previous image
   // never depends on how Playwright treats missing snapshots.
-  if (fs.existsSync(path.join(BASELINE_DIR, file))) {
+  if (fs.existsSync(path.join(PREVIOUS_DIR, file))) {
     record.status = 'compared';
     const errorsBefore = testInfo.errors.length;
     const attachmentsBefore = testInfo.attachments.length;

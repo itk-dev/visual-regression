@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** The tooling's directory, where report.json, screenshots/ and baseline/ are. */
+/** The tooling's directory, where report.json, screenshots/ and previous/ are. */
 const dir = import.meta.dirname;
 
 /** The user name for pages taken without logging in. */
@@ -49,7 +49,7 @@ const sameError = (recorded, reported) => stripAnsi(reported).startsWith(stripAn
 /**
  * The PNG files in a subdirectory of the tooling's directory.
  *
- * @param {string} sub - the subdirectory, e.g. "baseline"
+ * @param {string} sub - the subdirectory, e.g. "previous"
  * @returns {string[]} the file names; empty if the directory doesn't exist
  */
 const listPngs = (sub) =>
@@ -133,6 +133,8 @@ const entries = shots.map((shot) => {
     return { ...entry, status: 'added' };
   }
   if (!shot.error) {
+    // The previous release's file is kept, so git stores an unchanged screenshot only once.
+    fs.copyFileSync(path.join(dir, 'previous', shot.file), path.join(dir, 'screenshots', shot.file));
     return { ...entry, status: 'unchanged' };
   }
   const changed = { ...entry, status: 'changed', diffPercent: diffPercent(shot) };
@@ -143,8 +145,8 @@ const entries = shots.map((shot) => {
   return changed;
 });
 
-// Baseline images nobody took this time: the page was dropped from the specs.
-for (const file of listPngs('baseline')) {
+// Previous images nobody took this time: the page was dropped from the specs.
+for (const file of listPngs('previous')) {
   if (!files.has(file)) {
     entries.push({ ...parseFile(file), file, status: 'removed' });
   }
@@ -166,8 +168,8 @@ entries.sort(
  */
 const count = (status) => entries.filter((e) => e.status === status).length;
 
-/** The baseline snapshot's manifest, or null without a baseline. */
-const baselineManifest = fs.existsSync(path.join(dir, 'baseline-manifest.json')) ? readJson('baseline-manifest.json') : null;
+/** The previous release's manifest, or null for the first release. */
+const previousManifest = fs.existsSync(path.join(dir, 'previous-manifest.json')) ? readJson('previous-manifest.json') : null;
 
 /** The Playwright version this run used. */
 const playwrightVersion = readJson('node_modules/@playwright/test/package.json').version;
@@ -175,23 +177,32 @@ const playwrightVersion = readJson('node_modules/@playwright/test/package.json')
 /** The per-pixel threshold this run used. */
 const threshold = readJson('package.json').visualRegression.threshold;
 
-/** manifest.json, as read by the overview (schema 1). */
+/** The CPU architecture the browser ran on; "x64" unless VR_PLATFORM was changed. */
+const arch = process.arch;
+
+/** manifest.json, as read by the check and the overview (schema 2). */
 const manifest = {
-  schema: 1,
+  schema: 2,
   project: process.env.VR_PROJECT ?? '',
   head: {
+    version: process.env.VR_VERSION ?? '',
     ref: process.env.VR_REF ?? '',
     sha: process.env.VR_SHA ?? '',
     capturedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   },
-  // The baseline's tooling is kept, so a comparison across a tooling change can be flagged.
-  baseline: baselineManifest
-    ? { ...baselineManifest.head, playwright: baselineManifest.playwright, threshold: baselineManifest.threshold }
+  // The previous release's tooling is kept, so a comparison across a tooling change can be flagged.
+  previous: previousManifest
+    ? {
+        ...previousManifest.head,
+        playwright: previousManifest.playwright,
+        threshold: previousManifest.threshold,
+        arch: previousManifest.arch,
+      }
     : null,
   tooling: process.env.VR_TOOLING ?? 'dev',
   playwright: playwrightVersion,
   threshold,
-  ...(process.env.VR_SPECS_FROM ? { specsFrom: process.env.VR_SPECS_FROM } : {}),
+  arch,
   summary: {
     total: entries.filter((e) => e.status !== 'removed').length,
     changed: count('changed'),
@@ -208,20 +219,21 @@ const { summary } = manifest;
 console.log(
   `\n${summary.total} screenshots: ${summary.changed} changed, ${summary.added} added, ` +
     `${summary.removed} removed, ${summary.unchanged} unchanged` +
-    (manifest.baseline ? ` (compared with ${manifest.baseline.ref})` : ' (no baseline)'),
+    (manifest.previous ? ` (compared with ${manifest.previous.version})` : ' (no previous release)'),
 );
 for (const e of entries.filter((e) => e.status !== 'unchanged')) {
   console.log(`  ${e.status.padEnd(8)} ${e.file}${e.diffPercent !== undefined ? ` (${e.diffPercent}%)` : ''}`);
 }
 
-// After a Playwright upgrade or a new threshold, most shots differ from older
-// baselines. Re-snapshotting the baseline tag with the new tooling fixes that.
-if (manifest.baseline && (manifest.baseline.playwright !== playwrightVersion || manifest.baseline.threshold !== threshold)) {
-  const message =
-    `Baseline ${manifest.baseline.ref} was taken with other tooling ` +
-    `(Playwright ${manifest.baseline.playwright}, threshold ${manifest.baseline.threshold}; now ${playwrightVersion}, ${threshold}). ` +
-    `Changes may come from the tooling: re-run the workflow for ${manifest.baseline.ref}, then for this ref.`;
-  console.log(process.env.CI ? `::warning::${message}` : `\nWarning: ${message}`);
+// After a Playwright upgrade, a new threshold or on another CPU architecture,
+// most shots differ from the previous release's.
+const { previous } = manifest;
+if (previous && (previous.playwright !== playwrightVersion || previous.threshold !== threshold || previous.arch !== arch)) {
+  console.log(
+    `\nWarning: ${previous.version} was taken with other tooling ` +
+      `(Playwright ${previous.playwright}, threshold ${previous.threshold}, ${previous.arch ?? 'x64'}; ` +
+      `now ${playwrightVersion}, ${threshold}, ${arch}). Changes may come from the tooling rather than the site.`,
+  );
 }
 
 /**

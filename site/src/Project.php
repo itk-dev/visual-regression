@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 /**
- * A project from projects.json and the snapshots found for it.
+ * A project from projects.json and the release folders found for it.
  */
 final class Project
 {
@@ -14,11 +14,14 @@ final class Project
     /** The project's directory on the site. */
     public readonly string $slug;
 
-    /** Set when the project isn't shown: "skipped (not public)" or an error. */
+    /** Set when the project isn't shown: an error reading it. */
     public ?string $problem = null;
 
-    /** @var array<string, Snapshot> by id */
+    /** @var array<string, Snapshot> by version */
     public array $snapshots = [];
+
+    /** The release the default branch's baseline link points at, if any. */
+    public ?string $baseline = null;
 
     /**
      * @param string      $repo the GitHub repo, "owner/repo"
@@ -34,51 +37,39 @@ final class Project
     }
 
     /**
-     * Release branch snapshots.
+     * Every release folder.
      *
      * @return list<Snapshot> newest version first
      */
     public function releases(): array
     {
-        return $this->ofKind(Snapshot::RELEASE);
-    }
-
-    /**
-     * Tag snapshots.
-     *
-     * @return list<Snapshot> newest version first
-     */
-    public function tags(): array
-    {
-        return $this->ofKind(Snapshot::TAG);
-    }
-
-    /**
-     * The baseline a snapshot was compared with.
-     *
-     * @param Snapshot $snapshot the snapshot whose baseline to find
-     *
-     * @return Snapshot|null the baseline tag snapshot, or null if there was none or it has been pruned
-     */
-    public function baselineOf(Snapshot $snapshot): ?Snapshot
-    {
-        $ref = $snapshot->manifest->baselineRef();
-
-        return null === $ref ? null : ($this->snapshots[Snapshot::versionOf($ref)] ?? null);
-    }
-
-    /**
-     * The project's snapshots of one kind.
-     *
-     * @param string $kind Snapshot::RELEASE or Snapshot::TAG
-     *
-     * @return list<Snapshot> newest version first
-     */
-    private function ofKind(string $kind): array
-    {
-        $snapshots = array_values(array_filter($this->snapshots, static fn (Snapshot $s) => $s->kind === $kind));
+        $snapshots = array_values($this->snapshots);
         usort($snapshots, static fn (Snapshot $a, Snapshot $b) => version_compare($b->version, $a->version));
 
         return $snapshots;
+    }
+
+    /**
+     * The releases whose release branch still exists.
+     *
+     * @return list<Snapshot> newest version first
+     */
+    public function openReleases(): array
+    {
+        return array_values(array_filter($this->releases(), static fn (Snapshot $s) => $s->open));
+    }
+
+    /**
+     * The release a snapshot was compared with.
+     *
+     * @param Snapshot $snapshot the snapshot whose previous release to find
+     *
+     * @return Snapshot|null the previous release's snapshot, or null if there was none or its folder has been removed
+     */
+    public function previousOf(Snapshot $snapshot): ?Snapshot
+    {
+        $version = $snapshot->manifest->previousVersion();
+
+        return null === $version ? null : ($this->snapshots[$version] ?? null);
     }
 }
