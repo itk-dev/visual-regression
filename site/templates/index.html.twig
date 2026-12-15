@@ -20,7 +20,7 @@
             {% endset %}
             {% if project.problem %}
               <tr><td>{{ project.name }}</td><td colspan="5" class="vr-muted">{{ project.problem }}</td><td>{{ refresh }}</td></tr>
-            {% elseif project.openReleases is empty %}
+            {% elseif project.openReleases is empty and project.pending is empty %}
               {% set latest = project.releases|first %}
               <tr>
                 <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
@@ -32,6 +32,14 @@
                 <td>{{ refresh }}</td>
               </tr>
             {% else %}
+              {% for version in project.pending %}
+                <tr>
+                  <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
+                  <td>{{ version }}</td>
+                  <td colspan="4" class="vr-muted">No screenshots yet</td>
+                  <td>{{ refresh }}</td>
+                </tr>
+              {% endfor %}
               {% for release in project.openReleases %}
                 {% set summary = release.manifest.summary %}
                 <tr>

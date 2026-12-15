@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 /**
- * Finds a project's release folders (tests/visual/snapshots/X.Y.Z/) on its
- * default branch and its release branches, and turns each into a converted
- * Snapshot in the cache. Cache entries are keyed by the folder's git tree
- * id, so a folder is only processed again when its contents change.
+ * Finds a project's screenshots (tests/visual/snapshots/) on its open release
+ * branches, its newest version tags and its default branch, and turns each
+ * into a converted Snapshot in the cache. Cache entries are keyed by the
+ * folder's git tree id, so a folder is only processed again when its
+ * contents change.
  */
 final class SnapshotFetcher
 {
     public const string SNAPSHOTS_PATH = 'tests/visual/snapshots';
 
-    private const string VERSION_PATTERN = '/^\d+\.\d+\.\d+$/';
+    /** How many of the newest version tags are shown (the history). */
+    public const int TAGS = 6;
 
-    // Only these files of a release folder are used; other paths are never read.
+    private const string VERSION_PATTERN = '/^v?(\d+\.\d+\.\d+)$/';
+
+    // Only these files of the folder are used; other paths are never read.
     private const string FILE_PATTERN = '#^(manifest\.json|(screenshots|diffs)/[A-Za-z0-9_-]+\.png)$#';
 
     /** @var array<string, true> cache entries used by this build */
@@ -35,9 +39,13 @@ final class SnapshotFetcher
     }
 
     /**
-     * Reads a project's release folders into its snapshots and baseline.
-     * A version on its own release branch is taken from there (it's open);
-     * otherwise from the default branch, or else from any release branch.
+     * Reads a project's screenshots into its snapshots, one per release:
+     * - from each release/X.Y.Z branch, if its screenshots are of X.Y.Z
+     *   (otherwise the release is pending),
+     * - from the newest X.Y.Z tags, if their screenshots are of that version,
+     * - from the default branch, whatever version it holds (e.g. screenshots
+     *   taken of an old tag).
+     * A version found in more than one place is taken from the first.
      *
      * @param Project $project the project to read
      * @param bool    $refresh convert its folders again even if they're cached
@@ -52,23 +60,57 @@ final class SnapshotFetcher
         $url = null === $this->localDir ? sprintf('https://github.com/%s.git', $project->repo) : $this->localDir.'/'.$project->repo;
         $git = Git::open($this->cacheDir.'/git/'.$key.'.git', $url);
 
-        $defaultBranch = $git->defaultBranch();
-        $folders = [];
-        foreach ($git->fetchBranches($defaultBranch) as $branch => $ref) {
-            foreach ($git->listDir($ref, self::SNAPSHOTS_PATH) as $name => $entry) {
-                if ('tree' === $entry['type'] && preg_match(self::VERSION_PATTERN, $name)) {
-                    $folders[$name][$branch] = $entry['object'];
-                } elseif ('baseline' === $name && '120000' === $entry['mode'] && $branch === $defaultBranch) {
-                    $project->baseline = trim($git->blob($entry['object']));
+        // The release branches and the newest tags, by version.
+        $remote = $git->remoteRefs();
+        $branches = [];
+        $tags = [];
+        foreach ($remote['refs'] as $ref) {
+            [, $kind, $name] = explode('/', $ref, 3);
+            $kind = 'heads' === $kind ? 'release' : 'tags';
+            $name = 'release' === $kind ? substr($name, strlen('release/')) : $name;
+            if (preg_match(self::VERSION_PATTERN, $name, $matches)) {
+                if ('release' === $kind) {
+                    $branches[$matches[1]] = $ref;
+                } else {
+                    $tags[$matches[1]] = $ref;
                 }
             }
         }
+        uksort($tags, static fn (string $a, string $b) => version_compare($b, $a));
+        $tags = array_slice($tags, 0, self::TAGS, true);
 
-        foreach ($folders as $version => $trees) {
-            $version = (string) $version;
-            $open = isset($trees['release/'.$version]);
-            $branch = $open ? 'release/'.$version : (isset($trees[$defaultBranch]) ? $defaultBranch : array_key_last($trees));
-            $tree = $trees[$branch];
+        $refs = [];
+        foreach ($branches as $version => $ref) {
+            $refs['release/'.$version] = $ref;
+        }
+        foreach ($tags as $version => $ref) {
+            $refs['tags/'.$version] = $ref;
+        }
+        $local = $git->fetch($refs);
+
+        // Release branches first (open), then tags (newest first), then the default branch.
+        $sources = [];
+        foreach (array_keys($branches) as $version) {
+            $sources[] = ['ref' => $local['release/'.$version], 'label' => 'release/'.$version, 'version' => (string) $version, 'open' => true];
+        }
+        foreach (array_keys($tags) as $version) {
+            $sources[] = ['ref' => $local['tags/'.$version], 'label' => (string) $version, 'version' => (string) $version, 'open' => false];
+        }
+        $sources[] = ['ref' => $local['default'], 'label' => $remote['default'], 'version' => null, 'open' => false];
+
+        foreach ($sources as $source) {
+            $tree = $git->treeId($source['ref'], self::SNAPSHOTS_PATH);
+            $version = null === $tree ? null : $this->manifestVersion($git, $source['ref']);
+            if (null === $version || (null !== $source['version'] && $version !== $source['version'])) {
+                // An open release whose screenshots haven't been taken yet.
+                if ($source['open']) {
+                    $project->pending[] = $source['version'];
+                }
+                continue;
+            }
+            if (isset($project->snapshots[$version])) {
+                continue;
+            }
 
             $dir = sprintf('snapshots/%s/%s@%s', $key, $version, substr($tree, 0, 12));
             $this->used[$dir] = true;
@@ -78,13 +120,33 @@ final class SnapshotFetcher
 
             $project->snapshots[$version] = new Snapshot(
                 $version,
-                $branch,
-                $open,
+                $source['label'],
+                $source['open'],
                 $this->cacheDir.'/'.$dir,
                 Manifest::fromFile($this->cacheDir.'/'.$dir.'/manifest.json'),
                 json_decode(file_get_contents($this->cacheDir.'/'.$dir.'/images.json'), true, flags: JSON_THROW_ON_ERROR),
             );
         }
+    }
+
+    /**
+     * The release a commit's screenshots were taken of.
+     *
+     * @param Git    $git the project's clone
+     * @param string $ref the commit
+     *
+     * @return string|null the manifest's head.version, or null if it has none
+     */
+    private function manifestVersion(Git $git, string $ref): ?string
+    {
+        try {
+            $manifest = json_decode($git->blob($ref.':'.self::SNAPSHOTS_PATH.'/manifest.json'), true, flags: JSON_THROW_ON_ERROR);
+        } catch (\RuntimeException|\JsonException) {
+            return null;
+        }
+        $version = $manifest['head']['version'] ?? null;
+
+        return is_string($version) && preg_match(self::VERSION_PATTERN, $version) ? ltrim($version, 'v') : null;
     }
 
     /**
@@ -102,7 +164,7 @@ final class SnapshotFetcher
     }
 
     /**
-     * Extracts a release folder's expected files, validates the manifest and
+     * Extracts a screenshots folder's expected files, validates the manifest and
      * converts the images into $dir.
      *
      * @param Git    $git  the project's clone

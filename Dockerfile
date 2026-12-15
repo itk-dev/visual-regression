@@ -1,5 +1,5 @@
 # The visual regression tooling. Projects run it as a compose service (see
-# examples/docker-compose.visual.yml) from their visual:* tasks:
+# examples/docker-compose.visual.yml) from their visual:release task:
 #
 #   docker compose run --rm visual-regression release [X.Y.Z]
 #

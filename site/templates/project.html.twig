@@ -9,13 +9,13 @@
   <p class="vr-lead"><a href="https://github.com/{{ project.repo }}">{{ project.repo }}</a></p>
 
   <h2>Releases</h2>
+  {% for version in project.pending %}
+    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>release/{{ version }}: no screenshots yet</strong>Run <code>task visual:release</code> on the branch and commit <code>tests/visual/snapshots/</code>.</div></div>
+  {% endfor %}
   {% if project.releases is empty %}
-    <p class="vr-muted">No release folders yet: run <code>task visual:release</code> on a release branch and commit <code>tests/visual/snapshots/</code>.</p>
+    <p class="vr-muted">No screenshots yet: run <code>task visual:release</code> on a release branch and commit <code>tests/visual/snapshots/</code>.</p>
   {% else %}
-    <p class="vr-muted">
-      Each release compared with the one before it. Open releases are read from their release branch, the others from the default branch, which keeps the newest 3.
-      {% if project.baseline %}The baseline on the default branch is {{ project.baseline }}.{% endif %}
-    </p>
+    <p class="vr-muted">Each release compared with the one before it. Open releases are read from their release branch, the others from their tag (the newest {{ constant('ItkDev\\VisualRegression\\SnapshotFetcher::TAGS') }}).</p>
     {% include '_comparisons.html.twig' with {snapshots: project.releases} %}
   {% endif %}
 

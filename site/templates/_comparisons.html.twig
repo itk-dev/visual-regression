@@ -8,7 +8,6 @@
           <td>
             <a href="{{ snapshot.id }}/">{{ snapshot.label }}</a>
             {% if snapshot.open %}<span class="itkaarhus-tag itkaarhus-tag--info">open</span>{% endif %}
-            {% if snapshot.version == project.baseline %}<span class="itkaarhus-tag itkaarhus-tag--neutral">baseline</span>{% endif %}
           </td>
           <td>{{ snapshot.manifest.previousVersion ?? 'first release' }}</td>
           <td>{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }}</td>

@@ -1,6 +1,6 @@
-# Builds the overview from every listed project's release folders
-# (tests/visual/snapshots/ on its default and release branches) and deploys it
-# to GitHub Pages.
+# Builds the overview from every listed project's screenshots
+# (tests/visual/snapshots/ on its release branches, tags and default branch)
+# and deploys it to GitHub Pages.
 name: Overview site
 
 on:

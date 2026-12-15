@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 /**
- * A project from projects.json and the release folders found for it.
+ * A project from projects.json and the releases' screenshots found for it.
  */
 final class Project
 {
@@ -20,8 +20,8 @@ final class Project
     /** @var array<string, Snapshot> by version */
     public array $snapshots = [];
 
-    /** The release the default branch's baseline link points at, if any. */
-    public ?string $baseline = null;
+    /** @var list<string> open releases whose screenshots haven't been taken yet */
+    public array $pending = [];
 
     /**
      * @param string      $repo the GitHub repo, "owner/repo"
@@ -37,7 +37,7 @@ final class Project
     }
 
     /**
-     * Every release folder.
+     * Every release with screenshots.
      *
      * @return list<Snapshot> newest version first
      */
@@ -64,7 +64,7 @@ final class Project
      *
      * @param Snapshot $snapshot the snapshot whose previous release to find
      *
-     * @return Snapshot|null the previous release's snapshot, or null if there was none or its folder has been removed
+     * @return Snapshot|null the previous release's snapshot, or null if there was none or it's not among those read
      */
     public function previousOf(Snapshot $snapshot): ?Snapshot
     {

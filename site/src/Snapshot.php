@@ -5,21 +5,22 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 /**
- * One release folder (tests/visual/snapshots/X.Y.Z/), converted in the cache.
+ * One release's screenshots (tests/visual/snapshots/ on a branch or tag),
+ * converted in the cache.
  */
 final class Snapshot
 {
     /**
      * @param string                $version  the release, e.g. "1.2.3"
-     * @param string                $branch   the branch it was read from, e.g. "release/1.2.3" or "develop"
-     * @param bool                  $open     whether the release's own branch exists, i.e. it's not released yet
+     * @param string                $ref      where it was read from: "release/1.2.3", a tag, or the default branch
+     * @param bool                  $open     whether it was read from its release branch, i.e. it's not released yet
      * @param string                $dir      the converted snapshot in the cache
      * @param Manifest              $manifest the folder's manifest.json
      * @param array<string, string> $images   png path in the folder => converted path in $dir
      */
     public function __construct(
         public readonly string $version,
-        public readonly string $branch,
+        public readonly string $ref,
         public readonly bool $open,
         public readonly string $dir,
         public readonly Manifest $manifest,

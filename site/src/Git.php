@@ -42,76 +42,81 @@ final class Git
     }
 
     /**
-     * The name of the repo's default branch.
+     * The repo's default branch, release branches and tags, as they are on
+     * GitHub.
      *
-     * @return string e.g. "develop"
+     * @return array{default: string, refs: list<string>} the default branch's name and the full names of the release branches and tags
      *
      * @throws \RuntimeException if the repo doesn't exist or isn't public
      */
-    public function defaultBranch(): string
+    public function remoteRefs(): array
     {
         try {
-            $output = $this->run('ls-remote', '--symref', 'origin', 'HEAD');
+            $output = $this->run('ls-remote', '--symref', 'origin', 'HEAD', 'refs/heads/release/*', 'refs/tags/*');
         } catch (\RuntimeException) {
             throw new \RuntimeException('the repo can\'t be read (not found or not public)');
         }
         if (!preg_match('#^ref: refs/heads/(\S+)\tHEAD$#m', $output, $matches)) {
             throw new \RuntimeException('the repo has no default branch');
         }
+        preg_match_all('#^[0-9a-f]+\t(refs/(?:heads/release|tags)/[^\s^]+)$#m', $output, $refs);
 
-        return $matches[1];
+        return ['default' => $matches[1], 'refs' => $refs[1]];
     }
 
     /**
-     * Fetches the latest commit of the default branch and of every release
-     * branch, without file contents. Release branches that are gone are
-     * dropped.
+     * Fetches the latest commit of the default branch and of some branches
+     * and tags, without file contents. Earlier fetched refs that aren't
+     * asked for any more are dropped.
      *
-     * @param string $defaultBranch the default branch's name, from defaultBranch()
+     * @param array<string, string> $refs local name => remote ref, e.g. "tags/1.2.3" => "refs/tags/v1.2.3"
      *
-     * @return array<string, string> branch name => local ref, the default branch first
+     * @return array<string, string> local name => local ref, with "default" for the default branch
      *
      * @throws \RuntimeException if the fetch fails
      */
-    public function fetchBranches(string $defaultBranch): array
+    public function fetch(array $refs): array
     {
-        $this->run('fetch', '--quiet', '--depth=1', '--filter=blob:none', '--prune', '--no-tags', 'origin',
-            '+HEAD:refs/vr/default', '+refs/heads/release/*:refs/vr/release/*');
+        $local = ['default' => 'refs/vr/default'];
+        $refspecs = ['+HEAD:refs/vr/default'];
+        foreach ($refs as $name => $remote) {
+            $local[$name] = 'refs/vr/'.$name;
+            $refspecs[] = sprintf('+%s:refs/vr/%s', $remote, $name);
+        }
+        $this->run('fetch', '--quiet', '--depth=1', '--filter=blob:none', '--no-tags', 'origin', ...$refspecs);
 
-        $branches = [$defaultBranch => 'refs/vr/default'];
-        foreach (array_filter(explode("\n", $this->run('for-each-ref', '--format=%(refname)', 'refs/vr/release/'))) as $ref) {
-            $branches[substr($ref, strlen('refs/vr/'))] = $ref;
+        foreach (array_filter(explode("\n", $this->run('for-each-ref', '--format=%(refname)', 'refs/vr/'))) as $ref) {
+            if (!in_array($ref, $local, true)) {
+                $this->run('update-ref', '-d', $ref);
+            }
         }
 
-        return $branches;
+        return $local;
     }
 
     /**
-     * Lists a directory in a commit.
+     * The id of a directory in a commit.
      *
      * @param string $ref  the commit, e.g. "refs/vr/default"
      * @param string $path the directory, e.g. "tests/visual/snapshots"
      *
-     * @return array<string, array{type: string, mode: string, object: string}> entry name => its type, mode and object id; empty if the directory doesn't exist
-     *
-     * @throws \RuntimeException if git fails
+     * @return string|null the tree's id, or null if the commit has no such directory
      */
-    public function listDir(string $ref, string $path): array
+    public function treeId(string $ref, string $path): ?string
     {
-        $entries = [];
-        foreach (array_filter(explode("\0", $this->run('ls-tree', '-z', $ref, '--', $path.'/'))) as $line) {
-            [$info, $entryPath] = explode("\t", $line, 2);
-            [$mode, $type, $object] = explode(' ', $info);
-            $entries[basename($entryPath)] = ['type' => $type, 'mode' => $mode, 'object' => $object];
-        }
+        try {
+            $object = trim($this->run('rev-parse', '--verify', '--quiet', $ref.':'.$path));
 
-        return $entries;
+            return 'tree' === trim($this->run('cat-file', '-t', $object)) ? $object : null;
+        } catch (\RuntimeException) {
+            return null;
+        }
     }
 
     /**
-     * The contents of a file (or a symlink's target).
+     * The contents of a file.
      *
-     * @param string $object the blob's id
+     * @param string $object the blob's id, or "<commit>:<path>"
      *
      * @return string the contents
      *
@@ -167,7 +172,7 @@ final class Git
     private function run(string ...$args): string
     {
         // No credentials of any kind, and no background maintenance.
-        return self::exec(['git', '-c', 'credential.helper=', '-c', 'maintenance.auto=false', '--git-dir='.$this->dir, ...$args]);
+        return self::exec(['git', '-c', 'credential.helper=', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', '--git-dir='.$this->dir, ...$args]);
     }
 
     /**

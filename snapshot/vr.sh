@@ -1,31 +1,33 @@
 #!/usr/bin/env bash
-# The image's entry point (see Dockerfile): takes a release's screenshots and
-# manages the project's snapshot folders. The project is mounted at /project
-# (the working directory), the tooling is in /tooling.
+# The image's entry point (see Dockerfile): screenshots the site as a release,
+# compares it with the previous release and writes the result to the
+# project's tests/visual/snapshots/. The project is mounted at /project (the
+# working directory), the tooling is in /tooling.
 #
-#   release [X.Y.Z]   screenshot the site into tests/visual/snapshots/X.Y.Z/
-#                     and compare it with the previous release folder
-#   baseline [X.Y.Z]  point tests/visual/snapshots/baseline at a release folder
+#   release [X.Y.Z]   the version defaults to the current release/X.Y.Z branch
 #
-# The version defaults to the current release/X.Y.Z branch (release) or the
-# newest release folder (baseline).
+# The previous release's screenshots are read from git: the folder in the
+# highest X.Y.Z (or vX.Y.Z) tag below the version. Without one, the folder as
+# committed in HEAD is used if it holds an earlier version (e.g. screenshots
+# taken of an old tag); otherwise every screenshot is new.
 #
 # Environment:
 #   BASE_URL  where the site answers (default http://nginx:8080: the nginx
 #             service on the project's app network)
 set -euo pipefail
 
-# How many release folders the project keeps.
-KEEP=3
+# An unexpected failure would otherwise stop the script without a word.
+trap 'echo "vr.sh: failed at line $LINENO" >&2' ERR
 
-VERSION_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
+SNAPSHOTS_PATH=tests/visual/snapshots
+VERSION_PATTERN='^v?[0-9]+\.[0-9]+\.[0-9]+$'
 
 # Where things are: this script's directory (the tooling), the project, its
-# specs and its snapshot folders.
+# specs and its snapshot folder.
 snapshot_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 project_dir=$(pwd)
 specs_dir=$project_dir/tests/visual
-snapshots=$specs_dir/snapshots
+snapshots=$project_dir/$SNAPSHOTS_PATH
 
 # Prints a message and stops.
 die() {
@@ -33,17 +35,20 @@ die() {
   exit 1
 }
 
-# The release folders, oldest first.
-versions() {
-  [ -d "$snapshots" ] || return 0
-  find "$snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$VERSION_PATTERN" | sort -V || true
+# The release version (head.version) of a manifest.json read from stdin, or nothing.
+manifest_version() {
+  node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+    try { console.log(JSON.parse(s).head?.version ?? ""); } catch { console.log(""); }
+  });'
 }
 
-# The folder the baseline link points at, if any.
-baseline_target() {
-  if [ -L "$snapshots/baseline" ]; then
-    readlink "$snapshots/baseline"
-  fi
+# The highest version tag below a version, as the tag is named (1.2.3 or v1.2.3).
+# The version itself is listed first and sorted stably, so a tag of the same
+# version (a re-run after tagging) counts as after it, not before.
+previous_tag() {
+  { echo "$1 CURRENT"; git tag --list | { grep -E "$VERSION_PATTERN" || true; } | while read -r tag; do echo "${tag#v} $tag"; done; } \
+    | sort -s -V -k1,1 \
+    | awk '$2 == "CURRENT" { print prev; exit } { prev = $2 }'
 }
 
 release() {
@@ -56,17 +61,26 @@ release() {
       die "not on a release/X.Y.Z branch: pass the version, e.g. task visual:release -- 1.2.3"
     fi
   fi
-  [[ $version =~ $VERSION_PATTERN ]] || die "invalid version '$version' (expected X.Y.Z)"
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version '$version' (expected X.Y.Z)"
   [ -d "$specs_dir" ] || die "no specs in $specs_dir (expected pages.json and/or *.spec.ts)"
-
-  # The release just before this one is what it's compared with.
-  previous=$({ versions; echo "$version"; } | sort -V -u \
-    | awk -v v="$version" '$0 == v { print prev; exit } { prev = $0 }')
 
   # Stop early with a clear message if the site isn't there.
   export BASE_URL=${BASE_URL:-http://nginx:8080}
   curl --silent --output /dev/null --max-time 30 "$BASE_URL" \
     || die "the site doesn't answer at $BASE_URL: start it first"
+
+  # The previous release: its tag's folder, or else HEAD's if that holds an
+  # earlier version. A second run on the same release branch still compares
+  # with the tag, not with its own first result.
+  previous_ref=
+  tag=$(previous_tag "$version")
+  if [ -n "$tag" ] && git cat-file -e "$tag:$SNAPSHOTS_PATH/manifest.json" 2>/dev/null; then
+    previous_ref=$tag
+  elif committed=$(git show "HEAD:$SNAPSHOTS_PATH/manifest.json" 2>/dev/null | manifest_version) \
+    && [ -n "$committed" ] && [ "$committed" != "$version" ] \
+    && [ "$(printf '%s\n%s\n' "$committed" "$version" | sort -V | head -n 1)" = "$committed" ]; then
+    previous_ref=HEAD
+  fi
 
   # What manifest.json records: the project, the ref and commit. VR_TOOLING,
   # the tooling's commit, is set when the image is built.
@@ -87,18 +101,23 @@ release() {
 
   # The previous release's screenshots are what snap() compares against, and
   # its manifest tells results.mjs which release and tooling that was.
-  if [ -n "$previous" ]; then
-    if [ -d "$snapshots/$previous/screenshots" ]; then
-      cp -R "$snapshots/$previous/screenshots/." previous/
+  if [ -n "$previous_ref" ]; then
+    unpacked=$(mktemp -d)
+    git -C "$project_dir" archive "$previous_ref" "$SNAPSHOTS_PATH" | tar -x -C "$unpacked"
+    cp "$unpacked/$SNAPSHOTS_PATH/manifest.json" previous-manifest.json
+    if [ -d "$unpacked/$SNAPSHOTS_PATH/screenshots" ]; then
+      cp -R "$unpacked/$SNAPSHOTS_PATH/screenshots/." previous/
     fi
-    cp "$snapshots/$previous/manifest.json" previous-manifest.json
+    rm -rf "$unpacked"
   fi
 
   echo "Screenshotting $BASE_URL as $version"
-  if [ -n "$previous" ]; then
-    echo "Comparing with $previous"
+  if [ "$previous_ref" = HEAD ]; then
+    echo "Comparing with $(manifest_version < previous-manifest.json), the committed screenshots"
+  elif [ -n "$previous_ref" ]; then
+    echo "Comparing with $(manifest_version < previous-manifest.json), from tag $previous_ref"
   else
-    echo "No earlier release folder: every screenshot will be new"
+    echo "No earlier release with screenshots: every screenshot will be new"
   fi
 
   # Playwright's exit code is ignored, since a changed screenshot fails its
@@ -106,42 +125,13 @@ release() {
   npx playwright test || true
   node results.mjs
 
-  # Only a successful run gets here: replace the release folder with it.
-  target=$snapshots/$version
-  rm -rf "$target"
-  mkdir -p "$target"
-  cp -R screenshots diffs manifest.json "$target/"
-
-  # Keep the newest release folders, and always the one the baseline points at.
-  baseline=$(baseline_target)
-  versions | head -n "-$KEEP" | while read -r old; do
-    if [ "$old" = "$baseline" ]; then
-      echo "Keeping $old: it's the baseline"
-    else
-      echo "Removing the oldest release folder, $old"
-      rm -rf "${snapshots:?}/$old"
-    fi
-  done
+  # Only a successful run gets here: replace the folder with it.
+  rm -rf "$snapshots"
+  mkdir -p "$snapshots"
+  cp -R screenshots diffs manifest.json "$snapshots/"
 
   echo
-  echo "Saved in tests/visual/snapshots/$version/."
-  if [ "$baseline" != "$version" ]; then
-    echo "If the changes are expected, run: task visual:baseline"
-  fi
-  echo "Then commit tests/visual/snapshots/."
-}
-
-baseline() {
-  version=${1:-$(versions | tail -n 1)}
-  [ -n "$version" ] || die "no release folders in tests/visual/snapshots: run task visual:release first"
-  [ -f "$snapshots/$version/manifest.json" ] || die "no release folder tests/visual/snapshots/$version"
-  if [ -d "$snapshots/baseline" ] && [ ! -L "$snapshots/baseline" ]; then
-    die "tests/visual/snapshots/baseline is a folder, not a link: remove it first"
-  fi
-
-  # A relative link, so it works in every checkout.
-  ln -sfn "$version" "$snapshots/baseline"
-  echo "The baseline is now $version. Commit tests/visual/snapshots/baseline."
+  echo "Saved in $SNAPSHOTS_PATH/. Commit it in the release PR."
 }
 
 case "${1:-}" in
@@ -149,12 +139,8 @@ case "${1:-}" in
     shift
     release "$@"
     ;;
-  baseline)
-    shift
-    baseline "$@"
-    ;;
   *)
-    echo "usage: release [X.Y.Z] | baseline [X.Y.Z]" >&2
+    echo "usage: release [X.Y.Z]" >&2
     exit 2
     ;;
 esac

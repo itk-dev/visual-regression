@@ -6,7 +6,7 @@
  *
  *   php site/bin/build.php [--project=owner/repo] [--local=DIR]
  *
- * --project  convert that project's release folders again instead of using the cache
+ * --project  convert that project's screenshots again instead of using the cache
  * --local    read the projects' git repos from DIR/<owner>/<repo> instead of GitHub (preview)
  *
  * Writes changed=true|false to $GITHUB_OUTPUT: whether any project or
@@ -38,23 +38,23 @@ $projects = (new ProjectList())->load($repoDir.'/projects.json');
 foreach ($projects as $project) {
     try {
         $fetcher->fetch($project, ($options['project'] ?? null) === $project->repo);
-        echo sprintf("%s: %d release folders\n", $project->repo, count($project->snapshots));
+        echo sprintf("%s: %d releases with screenshots\n", $project->repo, count($project->snapshots));
     } catch (Throwable $e) {
         // One broken project must not take the whole overview down.
         $project->problem = 'error: '.$e->getMessage();
         $project->snapshots = [];
-        $project->baseline = null;
+        $project->pending = [];
         fwrite(STDERR, "{$project->repo}: {$e->getMessage()}\n");
     }
 }
 
-// Cache entry names contain each folder's tree id, so they change with the folders.
+// Cache entry names contain each folder's tree id, so they change with the screenshots.
 $fingerprint = sha1(json_encode(array_map(static fn (Project $project) => [
     $project->repo,
     $project->name,
     $project->problem,
-    $project->baseline,
-    array_map(static fn (Snapshot $snapshot) => [basename($snapshot->dir), $snapshot->branch], $project->snapshots),
+    $project->pending,
+    array_map(static fn (Snapshot $snapshot) => [basename($snapshot->dir), $snapshot->ref], $project->snapshots),
 ], $projects)));
 $fingerprintFile = $siteDir.'/var/cache/fingerprint';
 $changed = !is_file($fingerprintFile) || file_get_contents($fingerprintFile) !== $fingerprint;

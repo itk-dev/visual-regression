@@ -1,8 +1,8 @@
 # Reusable workflow: checks the committed visual snapshots on a release PR of
 # the calling project, and comments what changed since the previous release.
-# Fails when the release's screenshots are missing or the baseline isn't
-# updated. Nothing is rendered here: the screenshots are taken locally with
-# the project's visual:release task.
+# Fails until the committed screenshots are of the release. Nothing is
+# rendered here: the screenshots are taken locally with the project's
+# visual:release task.
 #
 # Projects call it as check.yml@main, see examples/.github/workflows/visual.yml.
 name: Visual check

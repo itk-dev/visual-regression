@@ -1,8 +1,8 @@
 # Visual regression check, see https://github.com/itk-dev/visual-regression
 #
-# On a release PR: fails until the release's screenshots are committed and
-# the baseline points at them, and comments what changed since the previous
-# release. The screenshots are taken locally with `task visual:release`.
+# On a release PR: fails until the release's screenshots are committed, and
+# comments what changed since the previous release. The screenshots are taken
+# locally with `task visual:release`.
 name: Visual regression
 
 on:

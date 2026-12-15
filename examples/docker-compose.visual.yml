@@ -6,10 +6,9 @@
 #   include:
 #     - docker-compose.visual.yml
 #
-# and run it from the visual:* tasks:
+# and run it from the visual:release task:
 #
 #   docker compose run --rm visual-regression release [X.Y.Z]
-#   docker compose run --rm visual-regression baseline [X.Y.Z]
 services:
   visual-regression:
     image: ghcr.io/itk-dev/visual-regression

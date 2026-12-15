@@ -3,10 +3,11 @@
 Shows what visually changes on a site from one release to the next.
 
 For each release, a developer screenshots the site with Playwright and
-commits the screenshots to the project, next to the code. A check on the
-release PR makes sure they're there and that the baseline is updated, and
-comments what changed since the previous release. The overview on GitHub
-Pages shows the changes with old, new and diff images.
+commits the screenshots to the project, next to the code. They're compared
+with the previous release's screenshots, which git already has in that
+release's tag. A check on the release PR makes sure the screenshots are
+there and comments what changed. The overview on GitHub Pages shows the
+changes with old, new and diff images.
 
 **Only the projects listed in [`projects.json`](projects.json) are shown on
 the overview.** It reads nothing else: it doesn't search GitHub for repos that
@@ -16,19 +17,17 @@ use the tooling. Adding or removing a project is a reviewed PR to
 ```
 developer, on release/X.Y.Z with the site running on fixtures
   ├─ task visual:release    the visual-regression compose service (this
-  │                         repo's Docker image) screenshots the site
-  │                         → tests/visual/snapshots/X.Y.Z/,
-  │                         compared with the previous release folder
-  ├─ task visual:baseline   tests/visual/snapshots/baseline → X.Y.Z
-  └─ commit tests/visual/snapshots/
+  │                         repo's Docker image) screenshots the site and
+  │                         compares it with the previous release's tag
+  │                         → tests/visual/snapshots/
+  └─ commit it in the release PR
 
 release PR (the project's .github/workflows/visual.yml → check.yml@main)
-  fails until X.Y.Z/ exists and the baseline points at it,
-  comments what changed since the previous release
+  fails until the screenshots are of X.Y.Z, comments what changed
 
 this repo, every 30 minutes (site.yml)
   for each project in projects.json, read tests/visual/snapshots/ from its
-  default branch and its release branches → static site on Pages
+  release branches and tags → static site on Pages
 ```
 
 - `snapshot/`: the tooling: `vr.sh`, run by the project's tasks from the
@@ -46,20 +45,18 @@ nothing of it is published. No secrets need to be set up.
 
 ```
 tests/visual/
-  pages.json            what to screenshot
-  *.spec.ts             optional custom specs
-  snapshots/
-    1.2.3/              screenshots/, diffs/ and manifest.json of a release
-    1.2.4/
-    1.3.0/
-    baseline -> 1.3.0   a link to the release the next one is compared with
+  pages.json          what to screenshot
+  *.spec.ts           optional custom specs
+  snapshots/          the newest release's screenshots
+    screenshots/
+    diffs/            what changed since the previous release
+    manifest.json     which release, compared with which, what changed
 ```
 
-The project keeps the newest 3 release folders; `task visual:release` removes
-the oldest when it adds one, but never the one the baseline points at. Each
-folder holds the comparison with the release before it, made when its
-screenshots were taken. Git stores a screenshot that didn't change between
-releases only once.
+There's one folder, always holding the newest release. Git keeps the older
+ones: each release's tag has its screenshots, and that's what the next
+release is compared with. A screenshot that didn't change keeps the previous
+file exactly, so git stores it only once.
 
 ## Adding a project
 
@@ -89,21 +86,18 @@ releases only once.
      - docker-compose.visual.yml
    ```
 
-3. **Add the tasks** to the project's `Taskfile.yml`. `visual:release` should
-   first reset the site to fixture data, with the project's own task:
+3. **Add the task** to the project's `Taskfile.yml`. It fetches the tags (the
+   previous release's screenshots come from its tag) and should reset the
+   site to fixture data, with the project's own task:
 
    ```yaml
      visual:release:
        desc: Screenshot this release and compare it with the previous one
        cmds:
-         # Reset the site to fixture data first, e.g.:
+         - git fetch --tags --quiet
+         # Reset the site to fixture data, e.g.:
          # - task fixtures:load
          - task compose -- run --rm visual-regression release {{.CLI_ARGS}}
-
-     visual:baseline:
-       desc: Point the baseline at the newest release folder (or the one given)
-       cmds:
-         - task compose -- run --rm visual-regression baseline {{.CLI_ARGS}}
    ```
 
    The service screenshots the site at `http://nginx:8080` on the project's
@@ -115,11 +109,11 @@ releases only once.
    ```
 
    This collapses the images in PR diffs (they can still be opened). To ask
-   the project lead to review visual changes, add them as code owner of the
-   baseline link in `.github/CODEOWNERS`:
+   the project lead to review visual changes, make them code owner of the
+   screenshots in `.github/CODEOWNERS`:
 
    ```
-   /tests/visual/snapshots/baseline @their-github-user
+   /tests/visual/snapshots/ @their-github-user
    ```
 
 5. **Extend `tests/visual/pages.json`** with the project's own pages (see
@@ -146,39 +140,38 @@ On the release branch, with the site running:
 task visual:release      # the version is taken from the release/X.Y.Z branch
 ```
 
-It screenshots the site into `tests/visual/snapshots/X.Y.Z/`, compares it with
-the previous release folder and prints what changed. A page that doesn't
-answer, a selector that isn't found or a failed login stops it without
-touching the folder. Then:
+It screenshots the site, compares it with the previous release (the highest
+`X.Y.Z` or `vX.Y.Z` tag below this version), prints what changed and replaces
+`tests/visual/snapshots/` with the result. A page that doesn't answer, a
+selector that isn't found or a failed login stops it without touching the
+folder. Then:
 
-1. **Look at the changes.** The diffs are in `X.Y.Z/diffs/`; the overview
-   shows them with a slider once the release branch is pushed.
-2. **Commit `tests/visual/snapshots/`.**
-3. **When the changes are expected**, run `task visual:baseline` and commit
-   the `baseline` link. The PR check fails until you do.
+1. **Look at the changes.** The diffs are in `tests/visual/snapshots/diffs/`;
+   the overview shows them with a slider once the release branch is pushed.
+2. **Commit `tests/visual/snapshots/`** in the release PR. Committing them
+   accepts the changes; the code owner reviews them in the PR.
 
-The PR check comments the changes and fails when:
+The PR check comments the changes and fails until the committed screenshots
+are of the release ("You need to update vr images!"). It warns, without
+failing, when files changed after the screenshots were taken (it can't tell
+whether they affect the site's look), when they weren't compared with the
+previous release, or when that release was taken with other tooling.
 
-- there's no `X.Y.Z/` folder for the release branch, or
-- the baseline doesn't point at it ("You need to update baseline vr images!").
+After a late change that may affect the look, run `task visual:release`
+again. It always compares with the previous release's tag, never with its
+own earlier result.
 
-It warns, without failing, when files changed after the screenshots were
-taken (it can't tell whether they affect the site's look), or when the
-previous release's screenshots were taken with other tooling. After a late
-change that may affect the look, run `task visual:release` again: it replaces
-the folder.
-
-Merging the release brings the folder and the baseline to the default
-branch, so the next release is compared with it.
+Tagging the release stores its screenshots in the tag, so the next release
+is compared with them.
 
 ### Rendering the same on every machine
 
 Screenshots from different machines are compared, so they must render
 alike. The image is published for `linux/amd64` only, like GitHub's
-runners, so every machine runs the same browser build. On Apple Silicon, Docker Desktop emulates that (enable "Use Rosetta
-for x86_64/amd64 emulation" in its settings); it's slower than native. Each
-folder records the CPU architecture, and a comparison across different ones
-is flagged.
+runners, so every machine runs the same browser build. On Apple Silicon,
+Docker Desktop emulates that (enable "Use Rosetta for x86_64/amd64
+emulation" in its settings); it's slower than native. Each manifest records
+the CPU architecture, and a comparison across different ones is flagged.
 
 ### Other setups
 
@@ -193,18 +186,21 @@ port 8080 on the `app` network. For another address, set `BASE_URL` in
 
 ### Screenshotting an earlier version
 
-A tag from before the project used the tooling has no `tests/visual/`. Take
-the default branch's specs along:
+A tag from before the project used the tooling has no screenshots. To give
+the first release something to compare with, screenshot the latest tag with
+the default branch's specs, and commit the result to the default branch:
 
 ```sh
 git switch --detach 1.2.3
 git checkout develop -- tests/visual   # the specs, staged in this checkout
 # start the site and load fixtures
 task visual:release -- 1.2.3
-task visual:baseline -- 1.2.3
-git switch develop                     # the new folder comes along, uncommitted
+git switch develop                     # the screenshots come along, uncommitted
 git add tests/visual/snapshots && git commit -m "Add the screenshots of 1.2.3"
 ```
+
+When the previous release's tag has no screenshots, `task visual:release`
+compares with the committed ones if they're of an earlier version.
 
 ## Defining what to screenshot
 
@@ -359,8 +355,8 @@ image's tooling and run there, with its Playwright version.
 
 ## Updating the overview
 
-The overview rebuilds every 30 minutes, reading each listed project's default
-branch and release branches. To update it straight away, run its workflow,
+The overview rebuilds every 30 minutes, reading each listed project's open
+release branches, its newest 6 version tags and its default branch. To update it straight away, run its workflow,
 optionally converting one project's folders again:
 
 ```sh

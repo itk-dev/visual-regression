@@ -10,9 +10,10 @@ See README.md for how the tooling and the overview work.
   versions), so a merge reaches every project at its next run. Anything that changes rendering or
   comparison (Playwright, threshold, platform) is flagged on comparisons with
   earlier releases.
-- Screenshots live in each project's `tests/visual/snapshots/X.Y.Z/`, with a
-  `baseline` link to the newest release; `manifest.json` (schema 2) is written
-  by `results.mjs` and read by `check.sh` and the overview.
+- Screenshots live in each project's `tests/visual/snapshots/` (the newest
+  release); older releases' are in their git tags, which `vr.sh` compares
+  with. `manifest.json` (schema 2) is written by `results.mjs` and read by
+  `check.sh` and the overview.
 - `site/` builds the overview (plain PHP + Twig, no framework) by reading the
   projects' folders with git, and deploys from `main`.
 - No self-test project in this repo. Testing happens manually in a real
