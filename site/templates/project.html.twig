@@ -8,24 +8,20 @@
   <h1>{{ project.name }}</h1>
   <p class="vr-lead"><a href="https://github.com/{{ project.repo }}">{{ project.repo }}</a></p>
 
-  <h2>Open releases</h2>
+  <h2>Releases</h2>
   {% if project.releases is empty %}
-    <p class="vr-muted">No open release branch.</p>
+    <p class="vr-muted">No release folders yet: run <code>task visual:release</code> on a release branch and commit <code>tests/visual/snapshots/</code>.</p>
   {% else %}
+    <p class="vr-muted">
+      Each release compared with the one before it. Open releases are read from their release branch, the others from the default branch, which keeps the newest 3.
+      {% if project.baseline %}The baseline on the default branch is {{ project.baseline }}.{% endif %}
+    </p>
     {% include '_comparisons.html.twig' with {snapshots: project.releases} %}
   {% endif %}
 
-  <h2>History</h2>
-  {% if project.tags is empty %}
-    <p class="vr-muted">No tag snapshots yet.</p>
-  {% else %}
-    <p class="vr-muted">Each release compared with the one before it. The newest 5 tags are kept.</p>
-    {% include '_comparisons.html.twig' with {snapshots: project.tags} %}
-  {% endif %}
-
-  <h2>Snapshots</h2>
+  <h2>Screenshots</h2>
   <ul class="vr-list">
-    {% for snapshot in project.releases|merge(project.tags) %}
+    {% for snapshot in project.releases %}
       <li><a href="{{ snapshot.id }}/">{{ snapshot.label }}</a> <span class="vr-muted">{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }} · {{ snapshot.manifest.summary.total }} screenshots</span></li>
     {% endfor %}
   </ul>

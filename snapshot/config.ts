@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Reads the project's tests/visual/pages.json (copied to project/ by run.sh)
+// Reads the project's tests/visual/pages.json (copied to project/ by vr.sh)
 // and normalises the flat and the users format into one shape.
 
 /** The tooling's own directory, .vr/snapshot/ in a project. */
 export const SNAPSHOT_DIR = __dirname;
 
-/** The project's tests/visual/, copied in by run.sh. */
+/** The project's tests/visual/, copied in by vr.sh. */
 export const PROJECT_DIR = path.join(SNAPSHOT_DIR, 'project');
 
-/** The unpacked baseline snapshot's screenshots, compared against. */
-export const BASELINE_DIR = path.join(SNAPSHOT_DIR, 'baseline');
+/** The previous release's screenshots, compared against. */
+export const PREVIOUS_DIR = path.join(SNAPSHOT_DIR, 'previous');
 
 /** Where this run's screenshots are saved. */
 export const SCREENSHOTS_DIR = path.join(SNAPSHOT_DIR, 'screenshots');

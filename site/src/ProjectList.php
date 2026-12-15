@@ -4,21 +4,12 @@ declare(strict_types=1);
 
 namespace ItkDev\VisualRegression;
 
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
-
 /**
  * The projects shown on the overview: exactly those in projects.json, in
  * that order.
  */
 final class ProjectList
 {
-    /**
-     * @param GitHub $github used to check whether a repo is public
-     */
-    public function __construct(private readonly GitHub $github)
-    {
-    }
-
     /**
      * Reads and validates projects.json.
      *
@@ -48,22 +39,5 @@ final class ProjectList
         }
 
         return $projects;
-    }
-
-    /**
-     * Checks that a project's repo exists and is public. Only public repos
-     * are shown, so nothing private is ever published.
-     *
-     * @param Project $project the project to check
-     *
-     * @return bool true if the repo exists and is public
-     *
-     * @throws ExceptionInterface if GitHub can't be reached
-     */
-    public function isPublic(Project $project): bool
-    {
-        $repo = $this->github->get('repos/'.$project->repo);
-
-        return null !== $repo && false === $repo['private'] && 'public' === ($repo['visibility'] ?? 'public');
     }
 }

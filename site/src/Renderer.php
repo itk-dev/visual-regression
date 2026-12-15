@@ -64,9 +64,9 @@ final class Renderer
                     'snapshot' => $snapshot,
                     'groups' => $this->gallery($project, $snapshot),
                 ]);
-                // Release branches against the previous tag, and tags against
-                // theirs (history): each zip already holds its comparison.
-                if (null !== $snapshot->manifest->baselineRef()) {
+                // Each release against the one before it: the folder already
+                // holds the comparison, made when its screenshots were taken.
+                if (null !== $snapshot->manifest->previousVersion()) {
                     $comparison = $this->comparison($project, $snapshot);
                     $this->page('comparison.html.twig', $comparison['path'], ['project' => $project, 'comparison' => $comparison]);
                 }
@@ -81,13 +81,13 @@ final class Renderer
      * as comparison_path().
      *
      * @param Project  $project  the project
-     * @param Snapshot $snapshot a snapshot that has a baseline
+     * @param Snapshot $snapshot a snapshot that has a previous release
      *
-     * @return string e.g. "foo/release-1.2.3...1.2.2"
+     * @return string e.g. "foo/1.2.3...1.2.2"
      */
     public static function comparisonPath(Project $project, Snapshot $snapshot): string
     {
-        return sprintf('%s/%s...%s', $project->slug, $snapshot->id(), Snapshot::versionOf($snapshot->manifest->baselineRef()));
+        return sprintf('%s/%s...%s', $project->slug, $snapshot->id(), $snapshot->manifest->previousVersion());
     }
 
     /**
@@ -95,13 +95,13 @@ final class Renderer
      * unchanged, grouped by user, with their old, new and diff images.
      *
      * @param Project  $project the project
-     * @param Snapshot $head    the snapshot that was compared with its baseline
+     * @param Snapshot $head    the snapshot that was compared with its previous release
      *
-     * @return array<string, mixed> path, head, baseline, baseline_label and groups
+     * @return array<string, mixed> path, head, previous, previous_label and groups
      */
     private function comparison(Project $project, Snapshot $head): array
     {
-        $baseline = $project->baselineOf($head);
+        $previous = $project->previousOf($head);
         $groups = [];
         foreach ($head->manifest->shots() as $shot) {
             if ('unchanged' === $shot['status']) {
@@ -109,7 +109,7 @@ final class Renderer
             }
             $groups[$shot['user']][] = $shot + [
                 'new' => $this->imageUrl($project, $head, 'screenshots/'.$shot['file']),
-                'old' => null === $baseline ? null : $this->imageUrl($project, $baseline, 'screenshots/'.$shot['file']),
+                'old' => null === $previous ? null : $this->imageUrl($project, $previous, 'screenshots/'.$shot['file']),
                 'diff_image' => isset($shot['diff']) ? $this->imageUrl($project, $head, $shot['diff']) : null,
             ];
         }
@@ -123,8 +123,8 @@ final class Renderer
         return [
             'path' => self::comparisonPath($project, $head),
             'head' => $head,
-            'baseline' => $baseline,
-            'baseline_label' => Snapshot::versionOf($head->manifest->baselineRef()),
+            'previous' => $previous,
+            'previous_label' => $head->manifest->previousVersion(),
             'groups' => $this->anonymousFirst($groups),
         ];
     }
@@ -178,7 +178,7 @@ final class Renderer
      *
      * @param Project  $project  the project
      * @param Snapshot $snapshot the snapshot holding the image
-     * @param string   $path     the PNG's path in the zip, e.g. "screenshots/frontpage--desktop.png"
+     * @param string   $path     the PNG's path in the folder, e.g. "screenshots/frontpage--desktop.png"
      *
      * @return string|null e.g. "foo/1.2.2/screenshots/frontpage--desktop.webp", or null if the snapshot doesn't have it
      */

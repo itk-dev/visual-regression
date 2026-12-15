@@ -3,27 +3,25 @@
 
 {% set head = comparison.head %}
 {% set manifest = head.manifest %}
-{% set title = head.label ~ ' vs ' ~ comparison.baseline_label %}
+{% set title = head.label ~ ' vs ' ~ comparison.previous_label %}
 
 {% block title %}{{ title }} · {{ project.name }} · {% endblock %}
 
 {% block content %}
   {{ ui.breadcrumb(root, {(project.name): project.slug, (title): ''}) }}
-  <h1>{{ head.label }} <span class="vr-muted">compared with</span> {{ comparison.baseline_label }}</h1>
+  <h1>{{ head.label }} <span class="vr-muted">compared with</span> {{ comparison.previous_label }}</h1>
   <p class="vr-lead">
     {{ ui.changes(manifest.summary) }} · {{ manifest.summary.unchanged }} unchanged ·
     captured {{ manifest.capturedAt|date('Y-m-d H:i') }} · tooling {{ manifest.data.tooling }} ·
     <a href="{{ root }}{{ project.slug }}/{{ head.id }}/">all screenshots</a>
   </p>
 
-  {% if comparison.baseline is null %}
-    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Old images aren't available</strong>The snapshot of {{ comparison.baseline_label }} has been pruned, so only new images and diffs are shown.</div></div>
+  {% if comparison.previous is null %}
+    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Old images aren't available</strong>The folder of {{ comparison.previous_label }} has been removed from the project, so only new images and diffs are shown.</div></div>
   {% endif %}
-  {% if manifest.baselineToolingDiffers %}
-    <div class="itkaarhus-callout itkaarhus-callout--warn"><div><strong>Baseline taken with other tooling</strong>{{ comparison.baseline_label }} was screenshotted with Playwright {{ manifest.data.baseline.playwright }} (threshold {{ manifest.data.baseline.threshold }}), this snapshot with {{ manifest.data.playwright }} ({{ manifest.data.threshold }}). Changes may come from the tooling: re-run the project's workflow for {{ comparison.baseline_label }}, then for {{ head.label }}.</div></div>
-  {% endif %}
-  {% if manifest.data.specsFrom ?? false %}
-    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Specs from {{ manifest.data.specsFrom }}</strong>This ref had no tests/visual/, so the specs from {{ manifest.data.specsFrom }} were used.</div></div>
+  {% if manifest.previousToolingDiffers %}
+    {% set previous = manifest.data.previous %}
+    <div class="itkaarhus-callout itkaarhus-callout--warn"><div><strong>Previous release taken with other tooling</strong>{{ comparison.previous_label }} was screenshotted with Playwright {{ previous.playwright ?? '?' }} (threshold {{ previous.threshold ?? '?' }}, {{ previous.arch ?? '?' }}), this release with {{ manifest.data.playwright }} ({{ manifest.data.threshold }}, {{ manifest.data.arch }}). Changes may come from the tooling rather than the site.</div></div>
   {% endif %}
 
   {% if comparison.groups is empty %}

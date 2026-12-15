@@ -20,8 +20,8 @@
             {% endset %}
             {% if project.problem %}
               <tr><td>{{ project.name }}</td><td colspan="5" class="vr-muted">{{ project.problem }}</td><td>{{ refresh }}</td></tr>
-            {% elseif project.releases is empty %}
-              {% set latest = project.tags|first %}
+            {% elseif project.openReleases is empty %}
+              {% set latest = project.releases|first %}
               <tr>
                 <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
                 <td class="vr-muted">No open release</td>
@@ -32,16 +32,16 @@
                 <td>{{ refresh }}</td>
               </tr>
             {% else %}
-              {% for release in project.releases %}
+              {% for release in project.openReleases %}
                 {% set summary = release.manifest.summary %}
                 <tr>
                   <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
                   <td>{{ release.label }}</td>
-                  <td>{{ release.manifest.baselineRef ?? 'no baseline' }}</td>
+                  <td>{{ release.manifest.previousVersion ?? 'first release' }}</td>
                   <td>{{ release.manifest.capturedAt|date('Y-m-d H:i') }}</td>
                   <td><a href="{{ project.slug }}/{{ release.id }}/">{{ summary.total }} →</a></td>
                   <td>
-                    {% if release.manifest.baselineRef %}
+                    {% if release.manifest.previousVersion %}
                       <a href="{{ comparison_path(project, release) }}/">{{ ui.changes(summary) }} →</a>
                     {% else %}–{% endif %}
                   </td>

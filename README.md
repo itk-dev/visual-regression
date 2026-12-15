@@ -1,72 +1,120 @@
 # Visual regression
 
-Shows what will visually change on a site when its upcoming release goes out.
+Shows what visually changes on a site from one release to the next.
 
-Each open `release/X.Y.Z` branch of a participating project is screenshotted
-with Playwright and compared with the previous release tag (e.g.
-`release/1.2.3` against `1.2.2`). The overview on GitHub Pages shows the
-comparison and the changed images for each project.
+For each release, a developer screenshots the site with Playwright and
+commits the screenshots to the project, next to the code. A check on the
+release PR makes sure they're there and that the baseline is updated, and
+comments what changed since the previous release. The overview on GitHub
+Pages shows the changes with old, new and diff images.
 
-**Only the projects listed in [`projects.json`](projects.json) are checked and
-shown.** The overview reads nothing else: it doesn't search GitHub for repos
-that use the workflow. A project that runs the workflow but isn't listed
-still stores its snapshots on its own `visual-snapshots` pre-release, but it
-doesn't appear on the overview. Adding or removing a project is a reviewed
-PR to `projects.json`.
+**Only the projects listed in [`projects.json`](projects.json) are shown on
+the overview.** It reads nothing else: it doesn't search GitHub for repos that
+use the tooling. Adding or removing a project is a reviewed PR to
+`projects.json`.
 
 ```
-project push to release/** or a tag
-  └─ .github/workflows/visual.yml (in the project)
-       └─ snapshot.yml@main (this repo)
-            start the site with fixtures → screenshot → compare with the previous tag
-            → vr--<kind>--<version>.zip on the project's "visual-snapshots" pre-release
+developer, on release/X.Y.Z with the site running on fixtures
+  ├─ task visual:release    screenshot → tests/visual/snapshots/X.Y.Z/,
+  │                         compared with the previous release folder
+  ├─ task visual:baseline   tests/visual/snapshots/baseline → X.Y.Z
+  └─ commit tests/visual/snapshots/
 
-this repo, every 30 minutes
-  └─ site.yml: for each project in projects.json (and only those), download its zips
-               → static site on Pages
+release PR (the project's .github/workflows/visual.yml → check.yml@main)
+  fails until X.Y.Z/ exists and the baseline points at it,
+  comments what changed since the previous release
+
+this repo, every 30 minutes (site.yml)
+  for each project in projects.json, read tests/visual/snapshots/ from its
+  default branch and its release branches → static site on Pages
 ```
 
-- `snapshot/`: the tooling that runs in each project's workflow.
+- `snapshot/`: the tooling: `vr.sh`, run by the project's tasks, and
+  `check.sh`, run by the release PR check.
 - `site/`: the overview build (plain PHP + Twig, ITK Aarhus design system).
 - `examples/`: files a project copies, at the paths they have in a project.
-- `projects.json`: the only projects the overview checks and shows.
+- `projects.json`: the only projects the overview shows.
 
-Only **public repos** take part: a listed repo that isn't public is shown as
-"skipped (not public)" and nothing of it is published. No secrets need to be
-set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
+Only **public repos** take part: the overview reads the projects with git,
+without credentials, so a repo that isn't public shows as an error and
+nothing of it is published. No secrets need to be set up.
+
+## In a project
+
+```
+tests/visual/
+  pages.json            what to screenshot
+  *.spec.ts             optional custom specs
+  snapshots/
+    1.2.3/              screenshots/, diffs/ and manifest.json of a release
+    1.2.4/
+    1.3.0/
+    baseline -> 1.3.0   a link to the release the next one is compared with
+```
+
+The project keeps the newest 3 release folders; `task visual:release` removes
+the oldest when it adds one, but never the one the baseline points at. Each
+folder holds the comparison with the release before it, made when its
+screenshots were taken. Git stores a screenshot that didn't change between
+releases only once.
 
 ## Adding a project
 
 1. **Check the fixtures.** The site is screenshotted with the project's
    fixture data and the images are public. See the
    [fixtures checklist](#fixtures-checklist).
-2. **Copy the example files** into the project:
+2. **Copy the example files** into the project (`-n` keeps existing files):
 
    ```sh
    git clone --depth 1 https://github.com/itk-dev/visual-regression /tmp/visual-regression
-   cp -r /tmp/visual-regression/examples/. .
+   cp -rn /tmp/visual-regression/examples/. .
    ```
 
-   This adds `.github/workflows/visual.yml` and `tests/visual/pages.json`.
-3. **Adjust `.github/workflows/visual.yml`:**
-   - `start-command`: the project's existing task that installs the site with
-     fixtures and starts it (the one its other CI tests use).
-   - `base-url`: leave it out for ITK's Docker setup; the address is then
-     found from the port Docker gives the `nginx` service (container port
-     8080). Set it only when the site answers somewhere else on the runner.
-4. **Extend `tests/visual/pages.json`** with the project's own pages (see
+   This adds `.github/workflows/visual.yml` (the release PR check) and
+   `tests/visual/pages.json`.
+3. **Add the tasks** to the project's `Taskfile.yml`. `visual:release` should
+   first reset the site to fixture data, with the project's own task:
+
+   ```yaml
+     visual:release:
+       desc: Screenshot this release and compare it with the previous one
+       cmds:
+         # Reset the site to fixture data first, e.g.:
+         # - task fixtures:load
+         - task: visual:tooling
+         - .vr/snapshot/vr.sh release {{.CLI_ARGS}}
+
+     visual:baseline:
+       desc: Point the baseline at the newest release folder (or the one given)
+       cmds:
+         - task: visual:tooling
+         - .vr/snapshot/vr.sh baseline {{.CLI_ARGS}}
+
+     visual:tooling:
+       internal: true
+       cmds:
+         - git -C .vr pull --quiet --ff-only 2>/dev/null || { rm -rf .vr && git clone --quiet --depth 1 https://github.com/itk-dev/visual-regression .vr; }
+   ```
+
+   The tooling is cloned into `.vr/` and updated on every run.
+4. **Ignore the tooling and collapse the screenshots in PRs:**
+
+   ```sh
+   echo '/.vr/' >> .gitignore
+   echo 'tests/visual/snapshots/** linguist-generated=true' >> .gitattributes
+   ```
+
+   `linguist-generated` collapses the images in PR diffs (they can still be
+   opened). To ask the project lead to review visual changes, add them as code
+   owner of the baseline link in `.github/CODEOWNERS`:
+
+   ```
+   /tests/visual/snapshots/baseline @their-github-user
+   ```
+
+5. **Extend `tests/visual/pages.json`** with the project's own pages (see
    [Defining what to screenshot](#defining-what-to-screenshot)).
-5. **Check release scripts.** The workflow creates a pre-release, and with it
-   a git tag, called `visual-snapshots`. The caller workflow ignores it, but
-   anything that looks up "the latest tag" must only look at version tags,
-   e.g. `git describe --tags --match '[0-9]*'`.
-6. **Merge, then backfill the first baseline:** run the project's *Visual
-   regression* workflow for its latest tag, e.g. `1.2.2` (see
-   [Running snapshots by hand](#running-snapshots-by-hand)). Until a tag has a
-   snapshot, every screenshot shows as new.
-7. **Add the project to `projects.json`** with a PR to this repo. Until it's
-   listed there, the overview ignores the project, even though its snapshots
-   are already being taken:
+6. **Add the project to `projects.json`** with a PR to this repo:
 
    ```json
    { "projects": [{ "repo": "itk-dev/my-project", "name": "My project" }] }
@@ -75,9 +123,80 @@ set up; the workflows only use GitHub's automatic `GITHUB_TOKEN`.
    `name` is optional (the repo name is used). The overview rebuilds when the
    PR is merged.
 
-From then on every push to a `release/**` branch and every version tag is
-snapshotted. A tag created before `tests/visual/` existed uses the default
-branch's specs; the overview notes when that happened.
+The first release has nothing to compare with, so all its screenshots show as
+new. To compare it with the current production version instead, take that
+version's screenshots first (see
+[Screenshotting an earlier version](#screenshotting-an-earlier-version)).
+
+## Releasing
+
+On the release branch, with the site running:
+
+```sh
+task visual:release      # the version is taken from the release/X.Y.Z branch
+```
+
+It screenshots the site into `tests/visual/snapshots/X.Y.Z/`, compares it with
+the previous release folder and prints what changed. A page that doesn't
+answer, a selector that isn't found or a failed login stops it without
+touching the folder. Then:
+
+1. **Look at the changes.** The diffs are in `X.Y.Z/diffs/`; the overview
+   shows them with a slider once the release branch is pushed.
+2. **Commit `tests/visual/snapshots/`.**
+3. **When the changes are expected**, run `task visual:baseline` and commit
+   the `baseline` link. The PR check fails until you do.
+
+The PR check comments the changes and fails when:
+
+- there's no `X.Y.Z/` folder for the release branch, or
+- the baseline doesn't point at it ("You need to update baseline vr images!").
+
+It warns, without failing, when files changed after the screenshots were
+taken (it can't tell whether they affect the site's look), or when the
+previous release's screenshots were taken with other tooling. After a late
+change that may affect the look, run `task visual:release` again: it replaces
+the folder.
+
+Merging the release brings the folder and the baseline to the default
+branch, so the next release is compared with it.
+
+### Rendering the same on every machine
+
+Screenshots from different machines are compared, so they must render
+alike. `vr.sh` runs Playwright's Docker image as `linux/amd64` everywhere,
+like GitHub's runners. On Apple Silicon, Docker Desktop emulates that (enable
+"Use Rosetta for x86_64/amd64 emulation" in its settings); it's slower than
+native. Each folder records the CPU architecture, and a comparison across
+different ones is flagged.
+
+### Options
+
+`vr.sh` reads these environment variables, e.g.
+`VR_SERVICE=web task visual:release`:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `VR_SERVICE` | The compose service the site answers on | `nginx` |
+| `VR_PORT` | Its port inside the container | `8080` |
+| `BASE_URL` | Screenshot this address on the host network instead | |
+| `VR_PLATFORM` | The Playwright image's platform | `linux/amd64` |
+| `VR_SPECS_DIR` | The specs to run | `tests/visual` |
+
+### Screenshotting an earlier version
+
+A tag from before the project used the tooling has no `tests/visual/`. Run it
+with the default branch's specs:
+
+```sh
+mkdir -p /tmp/vr-specs && git archive develop tests/visual | tar -x -C /tmp/vr-specs
+git switch --detach 1.2.3
+# start the site and load fixtures
+VR_SPECS_DIR=/tmp/vr-specs/tests/visual task visual:release -- 1.2.3
+task visual:baseline -- 1.2.3
+git switch develop       # the new, uncommitted folder comes along
+git add tests/visual/snapshots && git commit -m "Add the screenshots of 1.2.3"
+```
 
 ## Defining what to screenshot
 
@@ -101,7 +220,7 @@ optional Playwright specs, or both.
 | Field | Meaning | Default |
 |---|---|---|
 | `name` | Image name, unique per user. Letters, digits, `_` and single `-`. | required |
-| `path` | URL path relative to `base-url`; must exist in the fixture data | required |
+| `path` | URL path on the site; must exist in the fixture data | required |
 | `selector` | Screenshot only this element (the first match); `null` for the whole page | the top-level `selector`, or the whole page |
 | `fullPage` | `true` = full scroll height, `false` = visible viewport only | `true` |
 | `mask` | Selectors to paint over (dates, carousels, embeds) | none |
@@ -127,7 +246,7 @@ It applies to `pages.json` only; custom specs pass `element` to `snap()`.
 
 Each page is taken at two viewports, `desktop` (1280×800) and `mobile`
 (375×667), and saved as `<name>--<viewport>.png`. A page that doesn't answer
-2xx, or a selector that isn't found, fails the job: a broken spec never looks
+2xx, or a selector that isn't found, fails the run: a broken spec never looks
 like a visual change.
 
 ### Logged-in pages
@@ -151,7 +270,7 @@ Wrap the pages in `users` to screenshot them as fixture users:
 
 Each user logs in once per run, and every viewport reuses the session.
 Logged-in images are named `<user>--<name>--<viewport>.png`. If the login
-doesn't work the job fails with `login failed for <user>`.
+doesn't work the run fails with `login failed for <user>`.
 
 `user` is used in file names, so it may only contain letters, digits, `_` and
 single `-`. When the login name is something else, like an e-mail address,
@@ -190,7 +309,7 @@ test('main menu open', async ({ page }) => {
 
 `snap(page, name, { element?, fullPage?, mask? })` disables animations, applies
 masks, waits for fonts and network idle, saves the screenshot and compares it
-with the baseline. Logged in, using a user from `pages.json`:
+with the previous release. Logged in, using a user from `pages.json`:
 
 ```ts
 import { test } from 'visual-regression/test';
@@ -205,8 +324,8 @@ test('media dialog', async ({ page }) => {
 });
 ```
 
-Neither import is installed in the project. The specs are copied into this
-repo's `snapshot/` and run there, with this repo's Playwright version.
+Neither import is installed in the project. The specs are copied into
+`.vr/snapshot/` and run there, with this repo's Playwright version.
 
 ### Guidelines
 
@@ -225,53 +344,16 @@ repo's `snapshot/` and run there, with this repo's Playwright version.
 
 | Status | Meaning |
 |---|---|
-| `changed` | Differs from the baseline. The overview shows old, new (with a slider) and the diff. |
-| `added` | No baseline image: a new page, or no earlier snapshot. |
-| `removed` | In the baseline but not taken any more. |
+| `changed` | Differs from the previous release. The overview shows old, new (with a slider) and the diff. |
+| `added` | Not in the previous release: a new page, or the first release. |
+| `removed` | In the previous release but not taken any more. |
 | `unchanged` | Identical within Playwright's per-pixel threshold (0.2). |
 
-A snapshot's comparison is fixed when it's taken. To refresh it, run the
-workflow for that ref again (see below).
+## Updating the overview
 
-Each project keeps the snapshots of its 5 newest tags plus one per open
-release branch. The overview links each tag to the one before it (history)
-for as long as both are kept.
-
-## Running snapshots by hand
-
-Pushes to `release/**` and new version tags are snapshotted automatically.
-Run the project's *Visual regression* workflow by hand with the
-[GitHub CLI](https://cli.github.com/) when:
-
-- a project is set up and its latest tag needs a first baseline,
-- `pages.json` or the specs changed, so the baseline should use them too,
-- the overview shows "Baseline taken with other tooling",
-- a release branch's comparison should be refreshed without a push.
-
-The workflow file must be on the project's default branch. Run the baseline
-first and wait for it to finish, then the release branch, which is compared
-with it:
-
-```sh
-# The baseline: the latest tag (the release branch is compared with it)
-gh workflow run visual.yml --repo itk-dev/my-project -f ref=1.2.2
-
-# Follow the run until it finishes
-gh run watch --repo itk-dev/my-project
-
-# The release branch
-gh workflow run visual.yml --repo itk-dev/my-project -f ref=release/1.3.0
-```
-
-To see the runs and the stored snapshots:
-
-```sh
-gh run list --repo itk-dev/my-project --workflow visual.yml
-gh release view visual-snapshots --repo itk-dev/my-project
-```
-
-The overview picks up new snapshots within 30 minutes. To update it straight
-away, run its workflow, optionally re-downloading one project:
+The overview rebuilds every 30 minutes, reading each listed project's default
+branch and release branches. To update it straight away, run its workflow,
+optionally converting one project's folders again:
 
 ```sh
 gh workflow run site.yml --repo itk-dev/visual-regression
