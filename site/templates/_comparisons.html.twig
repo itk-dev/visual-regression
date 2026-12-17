@@ -1,19 +1,20 @@
 {% import '_macros.html.twig' as ui %}
 <div class="vr-table-wrap">
   <table class="itkaarhus-table">
-    <thead><tr><th>Release</th><th>Compared with</th><th>Captured</th><th>Changes</th></tr></thead>
+    <thead><tr><th>Screenshots</th><th>Compared with</th><th>Committed</th><th>Changes</th></tr></thead>
     <tbody>
       {% for snapshot in snapshots %}
+        {% set comparison = project.comparisonOf(snapshot) %}
         <tr>
           <td>
             <a href="{{ snapshot.id }}/">{{ snapshot.label }}</a>
             {% if snapshot.open %}<span class="itkaarhus-tag itkaarhus-tag--info">open</span>{% endif %}
           </td>
-          <td>{{ snapshot.manifest.previousVersion ?? 'first release' }}</td>
-          <td>{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }}</td>
+          <td>{{ comparison ? comparison.base.label : '–' }}</td>
+          <td>{{ snapshot.date|date('Y-m-d H:i') }}</td>
           <td>
-            {% if snapshot.manifest.previousVersion %}
-              <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">{{ ui.changes(snapshot.manifest.summary) }} →</a>
+            {% if comparison %}
+              <a href="{{ root }}{{ comparison_path(project, snapshot) }}/">{{ ui.changes(comparison.summary) }} →</a>
             {% else %}–{% endif %}
           </td>
         </tr>

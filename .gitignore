@@ -1,15 +1,3 @@
-# Snapshot tooling: dependencies and run output
-/snapshot/node_modules/
-/snapshot/project/
-/snapshot/previous/
-/snapshot/previous-manifest.json
-/snapshot/screenshots/
-/snapshot/diffs/
-/snapshot/test-results/
-/snapshot/.auth/
-/snapshot/report.json
-/snapshot/manifest.json
-
 # Overview build
 /site/vendor/
 /site/var/

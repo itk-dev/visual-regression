@@ -3,7 +3,7 @@
   <span class="itkaarhus-tag itkaarhus-tag--{{ role }} itkaarhus-tag--dot">{{ status == 'added' ? 'new' : status }}</span>
 {%- endmacro %}
 
-{# "3 changed, 1 new" from a manifest summary. #}
+{# "3 changed, 1 new" from a comparison summary. #}
 {% macro changes(summary) -%}
   {% set parts = [] %}
   {% if summary.changed %}{% set parts = parts|merge(['<strong>' ~ summary.changed ~ ' changed</strong>']) %}{% endif %}

@@ -2,46 +2,43 @@
 {% import '_macros.html.twig' as ui %}
 
 {% set head = comparison.head %}
-{% set manifest = head.manifest %}
-{% set title = head.label ~ ' vs ' ~ comparison.previous_label %}
+{% set base = comparison.base %}
+{% set summary = comparison.summary %}
+{% set title = head.label ~ ' vs ' ~ base.label %}
 
 {% block title %}{{ title }} · {{ project.name }} · {% endblock %}
 
 {% block content %}
   {{ ui.breadcrumb(root, {(project.name): project.slug, (title): ''}) }}
-  <h1>{{ head.label }} <span class="vr-muted">compared with</span> {{ comparison.previous_label }}</h1>
+  <h1>{{ head.label }} <span class="vr-muted">compared with</span> {{ base.label }}</h1>
   <p class="vr-lead">
-    {{ ui.changes(manifest.summary) }} · {{ manifest.summary.unchanged }} unchanged ·
-    captured {{ manifest.capturedAt|date('Y-m-d H:i') }} · tooling {{ manifest.data.tooling }} ·
-    <a href="{{ root }}{{ project.slug }}/{{ head.id }}/">all screenshots</a>
+    {{ ui.changes(summary) }} · {{ summary.unchanged }} unchanged ·
+    <a href="https://github.com/{{ project.repo }}/compare/{{ base.sha }}...{{ head.sha }}">commits</a> ·
+    <a href="{{ root }}{{ project.slug }}/{{ head.id }}/">all screenshots of {{ head.label }}</a>
   </p>
 
-  {% if comparison.previous is null %}
-    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>Old images aren't available</strong>The folder of {{ comparison.previous_label }} has been removed from the project, so only new images and diffs are shown.</div></div>
-  {% endif %}
-  {% if manifest.previousToolingDiffers %}
-    {% set previous = manifest.data.previous %}
-    <div class="itkaarhus-callout itkaarhus-callout--warn"><div><strong>Previous release taken with other tooling</strong>{{ comparison.previous_label }} was screenshotted with Playwright {{ previous.playwright ?? '?' }} (threshold {{ previous.threshold ?? '?' }}, {{ previous.arch ?? '?' }}), this release with {{ manifest.data.playwright }} ({{ manifest.data.threshold }}, {{ manifest.data.arch }}). Changes may come from the tooling rather than the site.</div></div>
+  {% if comparison.playwrightDiffers %}
+    <div class="itkaarhus-callout itkaarhus-callout--warn"><div><strong>Taken with another Playwright version</strong>{{ base.label }} was screenshotted with Playwright {{ base.playwright }}, {{ head.label }} with {{ head.playwright }}. Changes may come from the browser rather than the site.</div></div>
   {% endif %}
 
-  {% if comparison.groups is empty %}
+  {% if groups is empty %}
     <p>No visual changes.</p>
   {% endif %}
 
-  {% if comparison.groups|length > 1 %}
+  {% if groups|length > 1 %}
     <nav class="vr-users" aria-label="Users">
-      {% for user in comparison.groups|keys %}<a class="itkaarhus-btn itkaarhus-btn--secondary itkaarhus-btn--sm" href="#user-{{ user }}">{{ ui.user_label(user) }}</a>{% endfor %}
+      {% for user in groups|keys %}<a class="itkaarhus-btn itkaarhus-btn--secondary itkaarhus-btn--sm" href="#user-{{ user }}">{{ ui.user_label(user) }}</a>{% endfor %}
     </nav>
   {% endif %}
 
-  {% for user, shots in comparison.groups %}
+  {% for user, shots in groups %}
     <section id="user-{{ user }}">
       <h2>{{ ui.user_label(user) }}</h2>
       {% for shot in shots %}
         <article class="itkaarhus-card vr-shot">
           <div class="itkaarhus-card__body">
             <h3 class="vr-shot__title">{{ shot.name }} <span class="vr-muted">{{ shot.viewport }}</span> {{ ui.status(shot.status) }}
-              {% if shot.diffPercent is defined and shot.diffPercent is not null %}<span class="vr-muted">{{ shot.diffPercent }}% of pixels</span>{% endif %}
+              {% if shot.diff_percent is not null %}<span class="vr-muted">{{ shot.diff_percent }}% of pixels</span>{% endif %}
             </h3>
             {% include '_shot_images.html.twig' %}
           </div>

@@ -1,0 +1,28 @@
+# Included from the project's Taskfile.yml:
+#
+#   includes:
+#     visual: tests/visual/Taskfile.yml
+#
+# The site must be installed and running with fixtures before running these
+# tasks: they only take the screenshots. The commands run from the project
+# root, with the project's compose setup. Extra arguments go to Playwright,
+# e.g. `task visual:update -- --grep frontpage`.
+version: '3'
+
+tasks:
+  update:
+    desc: Take new screenshots where the site has changed, and commit them
+    # The container's tag follows the Playwright version in package.json.
+    # Set per task: in the top-level vars of an included Taskfile,
+    # TASKFILE_DIR is the project root's.
+    env: &env
+      PLAYWRIGHT_VERSION:
+        sh: jq -r '.devDependencies["@playwright/test"]' '{{.TASKFILE_DIR}}/package.json'
+    cmds:
+      - docker compose run --rm playwright sh -c 'npm ci --no-audit --no-fund && npx playwright test --update-snapshots=changed {{.CLI_ARGS}}'
+
+  test:
+    desc: Fail if the site no longer matches the committed screenshots
+    env: *env
+    cmds:
+      - docker compose run --rm playwright sh -c 'npm ci --no-audit --no-fund && npx playwright test --update-snapshots=none {{.CLI_ARGS}}'

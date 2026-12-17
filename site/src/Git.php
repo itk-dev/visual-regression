@@ -128,25 +128,52 @@ final class Git
     }
 
     /**
-     * The paths of every file in a tree.
+     * The files directly in a tree (not in its subdirectories), with their
+     * blob ids. Needs no file contents.
      *
      * @param string $tree the tree's id
      *
-     * @return list<string> paths relative to the tree
+     * @return array<string, string> file name => blob id
      *
      * @throws \RuntimeException if git fails
      */
-    public function files(string $tree): array
+    public function blobs(string $tree): array
     {
-        return array_values(array_filter(explode("\0", $this->run('ls-tree', '-r', '-z', '--name-only', $tree))));
+        $blobs = [];
+        foreach (array_filter(explode("\0", $this->run('ls-tree', '-z', $tree))) as $entry) {
+            // "<mode> <type> <id>\t<name>"
+            [$meta, $name] = explode("\t", $entry, 2);
+            [, $type, $id] = explode(' ', $meta);
+            if ('blob' === $type) {
+                $blobs[$name] = $id;
+            }
+        }
+
+        return $blobs;
     }
 
     /**
-     * Writes some of a tree's files to a directory. The contents are fetched
-     * in one go.
+     * A commit's id and date.
+     *
+     * @param string $ref the commit, e.g. "refs/vr/default"
+     *
+     * @return array{sha: string, date: \DateTimeImmutable} the commit
+     *
+     * @throws \RuntimeException if git fails
+     */
+    public function commit(string $ref): array
+    {
+        [$sha, $date] = explode("\0", trim($this->run('log', '-1', '--format=%H%x00%cI', $ref)));
+
+        return ['sha' => $sha, 'date' => new \DateTimeImmutable($date)];
+    }
+
+    /**
+     * Writes some of a tree's files to a directory. Only their contents are
+     * fetched, in one go.
      *
      * @param string       $tree  the tree's id
-     * @param list<string> $paths the files to write, from files()
+     * @param list<string> $paths the files to write, relative to the tree
      * @param string       $dir   the directory to write into
      *
      * @throws \RuntimeException if git or tar fails
@@ -155,8 +182,8 @@ final class Git
     {
         $tar = $dir.'.tar';
         @mkdir($dir, recursive: true);
-        $this->run('archive', '--format=tar', '-o', $tar, $tree);
-        self::exec(['tar', '-x', '-f', $tar, '-C', $dir, '--', ...$paths]);
+        $this->run('archive', '--format=tar', '-o', $tar, $tree, '--', ...$paths);
+        self::exec(['tar', '-x', '-f', $tar, '-C', $dir]);
         unlink($tar);
     }
 

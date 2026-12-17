@@ -5,58 +5,42 @@ declare(strict_types=1);
 namespace ItkDev\VisualRegression;
 
 /**
- * One release's screenshots (tests/visual/snapshots/ on a branch or tag),
- * converted in the cache.
+ * A project's screenshots (tests/visual/snapshots/) in one ref: a release
+ * branch, a version tag or the default branch.
  */
 final class Snapshot
 {
     /**
-     * @param string                $version  the release, e.g. "1.2.3"
-     * @param string                $ref      where it was read from: "release/1.2.3", a tag, or the default branch
-     * @param bool                  $open     whether it was read from its release branch, i.e. it's not released yet
-     * @param string                $dir      the converted snapshot in the cache
-     * @param Manifest              $manifest the folder's manifest.json
-     * @param array<string, string> $images   png path in the folder => converted path in $dir
+     * @param string                                                        $id         the snapshot's directory on the site: the version, or the branch name
+     * @param string                                                        $label      the name shown, e.g. "1.2.3" or "develop"
+     * @param string|null                                                   $version    the release, e.g. "1.2.3"; null for the default branch
+     * @param string                                                        $kind       "release" (an open release branch), "tag" or "branch" (the default branch)
+     * @param string                                                        $sha        the commit
+     * @param string                                                        $tree       the folder's tree id: changes only when its screenshots do
+     * @param \DateTimeImmutable                                            $date       the commit's date
+     * @param string|null                                                   $playwright the Playwright version in tests/visual/package.json
+     * @param array<string, array{blob: string, user: string, name: string, viewport: string}> $shots file name => the shot
      */
     public function __construct(
-        public readonly string $version,
-        public readonly string $ref,
-        public readonly bool $open,
-        public readonly string $dir,
-        public readonly Manifest $manifest,
-        public readonly array $images,
+        public readonly string $id,
+        public readonly string $label,
+        public readonly ?string $version,
+        public readonly string $kind,
+        public readonly string $sha,
+        public readonly string $tree,
+        public readonly \DateTimeImmutable $date,
+        public readonly ?string $playwright,
+        public readonly array $shots,
     ) {
     }
 
     /**
-     * The snapshot's directory on the site.
+     * Whether it's read from a release branch, i.e. not released yet.
      *
-     * @return string the version, e.g. "1.2.3"
+     * @return bool true for an open release
      */
-    public function id(): string
+    public function isOpen(): bool
     {
-        return $this->version;
-    }
-
-    /**
-     * The name shown on the site.
-     *
-     * @return string the version, e.g. "1.2.3"
-     */
-    public function label(): string
-    {
-        return $this->version;
-    }
-
-    /**
-     * The converted image for a PNG in the folder.
-     *
-     * @param string $path the PNG's path in the folder, e.g. "screenshots/frontpage--desktop.png"
-     *
-     * @return string|null the converted file's path relative to the snapshot, or null if it isn't in the folder
-     */
-    public function image(string $path): ?string
-    {
-        return $this->images[$path] ?? null;
+        return 'release' === $this->kind;
     }
 }

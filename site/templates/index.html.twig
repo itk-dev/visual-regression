@@ -3,7 +3,7 @@
 
 {% block content %}
   <h1>Visual regression</h1>
-  <p class="vr-lead">What will visually change when each project's open release goes out, compared with its previous release.</p>
+  <p class="vr-lead">What will visually change when each project's open release goes out, compared with its previous release. Without an open release, the default branch is compared with the newest release.</p>
 
   {% if projects is empty %}
     <p>No projects yet. Add one to <code>projects.json</code>.</p>
@@ -11,7 +11,7 @@
     <div class="vr-table-wrap">
       <table class="itkaarhus-table">
         <thead>
-          <tr><th>Project</th><th>Release</th><th>Compared with</th><th>Captured</th><th>Screenshots</th><th>Changes</th><th><span class="vr-visually-hidden">Refresh</span></th></tr>
+          <tr><th>Project</th><th>Screenshots</th><th>Compared with</th><th>Committed</th><th>Changes</th><th><span class="vr-visually-hidden">Refresh</span></th></tr>
         </thead>
         <tbody>
           {% for project in projects %}
@@ -19,43 +19,39 @@
               <a class="vr-refresh" href="{{ refresh_url }}" title="Run the overview workflow with project {{ project.repo }} (write access needed)" aria-label="Refresh {{ project.name }}">↻</a>
             {% endset %}
             {% if project.problem %}
-              <tr><td>{{ project.name }}</td><td colspan="5" class="vr-muted">{{ project.problem }}</td><td>{{ refresh }}</td></tr>
-            {% elseif project.openReleases is empty and project.pending is empty %}
-              {% set latest = project.releases|first %}
-              <tr>
-                <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
-                <td class="vr-muted">No open release</td>
-                <td>{{ latest ? 'latest: ' ~ latest.label : '–' }}</td>
-                <td>{{ latest ? latest.manifest.capturedAt|date('Y-m-d H:i') : '–' }}</td>
-                <td>{% if latest %}<a href="{{ project.slug }}/{{ latest.id }}/">{{ latest.manifest.summary.total }} →</a>{% else %}–{% endif %}</td>
-                <td>–</td>
-                <td>{{ refresh }}</td>
-              </tr>
+              <tr><td>{{ project.name }}</td><td colspan="4" class="vr-muted">{{ project.problem }}</td><td>{{ refresh }}</td></tr>
             {% else %}
+              {% set rows = project.openReleases %}
+              {% if rows is empty %}
+                {% set fallback = project.defaultBranch ?? project.releases|first %}
+                {% set rows = fallback ? [fallback] : [] %}
+              {% endif %}
               {% for version in project.pending %}
                 <tr>
                   <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
-                  <td>{{ version }}</td>
-                  <td colspan="4" class="vr-muted">No screenshots yet</td>
+                  <td>release/{{ version }}</td>
+                  <td colspan="3" class="vr-muted">No screenshots on the branch</td>
                   <td>{{ refresh }}</td>
                 </tr>
               {% endfor %}
-              {% for release in project.openReleases %}
-                {% set summary = release.manifest.summary %}
+              {% for snapshot in rows %}
+                {% set comparison = project.comparisonOf(snapshot) %}
                 <tr>
                   <td><a href="{{ project.slug }}/">{{ project.name }}</a></td>
-                  <td>{{ release.label }}</td>
-                  <td>{{ release.manifest.previousVersion ?? 'first release' }}</td>
-                  <td>{{ release.manifest.capturedAt|date('Y-m-d H:i') }}</td>
-                  <td><a href="{{ project.slug }}/{{ release.id }}/">{{ summary.total }} →</a></td>
+                  <td><a href="{{ project.slug }}/{{ snapshot.id }}/">{{ snapshot.label }}</a></td>
+                  <td>{{ comparison ? comparison.base.label : '–' }}</td>
+                  <td>{{ snapshot.date|date('Y-m-d H:i') }}</td>
                   <td>
-                    {% if release.manifest.previousVersion %}
-                      <a href="{{ comparison_path(project, release) }}/">{{ ui.changes(summary) }} →</a>
+                    {% if comparison %}
+                      <a href="{{ comparison_path(project, snapshot) }}/">{{ ui.changes(comparison.summary) }} →</a>
                     {% else %}–{% endif %}
                   </td>
                   <td>{{ refresh }}</td>
                 </tr>
               {% endfor %}
+              {% if rows is empty and project.pending is empty %}
+                <tr><td><a href="{{ project.slug }}/">{{ project.name }}</a></td><td colspan="4" class="vr-muted">No screenshots yet</td><td>{{ refresh }}</td></tr>
+              {% endif %}
             {% endif %}
           {% endfor %}
         </tbody>

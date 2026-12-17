@@ -37,7 +37,7 @@ final class Renderer
 
     /**
      * Writes the whole site: index, project, gallery and comparison pages,
-     * the snapshots' images and manifests, and the assets.
+     * the images and diffs, and the assets.
      *
      * @param list<Project> $projects every project from projects.json, with its snapshots
      *
@@ -57,18 +57,20 @@ final class Renderer
                 continue;
             }
 
+            $this->publishImages($project);
             foreach ($project->snapshots as $snapshot) {
-                $this->publishSnapshot($project, $snapshot);
-                $this->page('gallery.html.twig', $project->slug.'/'.$snapshot->id(), [
+                $this->page('gallery.html.twig', $project->slug.'/'.$snapshot->id, [
                     'project' => $project,
                     'snapshot' => $snapshot,
                     'groups' => $this->gallery($project, $snapshot),
                 ]);
-                // Each release against the one before it: the folder already
-                // holds the comparison, made when its screenshots were taken.
-                if (null !== $snapshot->manifest->previousVersion()) {
-                    $comparison = $this->comparison($project, $snapshot);
-                    $this->page('comparison.html.twig', $comparison['path'], ['project' => $project, 'comparison' => $comparison]);
+                $comparison = $project->comparisonOf($snapshot);
+                if (null !== $comparison) {
+                    $this->page('comparison.html.twig', self::comparisonPath($project, $snapshot), [
+                        'project' => $project,
+                        'comparison' => $comparison,
+                        'groups' => $this->comparison($project, $comparison),
+                    ]);
                 }
             }
 
@@ -81,52 +83,47 @@ final class Renderer
      * as comparison_path().
      *
      * @param Project  $project  the project
-     * @param Snapshot $snapshot a snapshot that has a previous release
+     * @param Snapshot $snapshot a snapshot that has a comparison
      *
      * @return string e.g. "foo/1.2.3...1.2.2"
      */
     public static function comparisonPath(Project $project, Snapshot $snapshot): string
     {
-        return sprintf('%s/%s...%s', $project->slug, $snapshot->id(), $snapshot->manifest->previousVersion());
+        return sprintf('%s/%s...%s', $project->slug, $snapshot->id, $project->comparisonOf($snapshot)?->base->id);
     }
 
     /**
      * Builds the view model for a comparison page: the shots that aren't
      * unchanged, grouped by user, with their old, new and diff images.
      *
-     * @param Project  $project the project
-     * @param Snapshot $head    the snapshot that was compared with its previous release
+     * @param Project    $project    the project
+     * @param Comparison $comparison the comparison to show
      *
-     * @return array<string, mixed> path, head, previous, previous_label and groups
+     * @return array<string, list<array<string, mixed>>> user => shots
      */
-    private function comparison(Project $project, Snapshot $head): array
+    private function comparison(Project $project, Comparison $comparison): array
     {
-        $previous = $project->previousOf($head);
         $groups = [];
-        foreach ($head->manifest->shots() as $shot) {
+        foreach ($comparison->shots as $shot) {
             if ('unchanged' === $shot['status']) {
                 continue;
             }
+            $diff = 'changed' === $shot['status'] ? ($project->diffs[$shot['old'].'-'.$shot['new']] ?? null) : null;
             $groups[$shot['user']][] = $shot + [
-                'new' => $this->imageUrl($project, $head, 'screenshots/'.$shot['file']),
-                'old' => null === $previous ? null : $this->imageUrl($project, $previous, 'screenshots/'.$shot['file']),
-                'diff_image' => isset($shot['diff']) ? $this->imageUrl($project, $head, $shot['diff']) : null,
+                'new' => $this->imageUrl($project, $shot['new']),
+                'old' => $this->imageUrl($project, $shot['old']),
+                'diff_image' => null === $diff ? null : $project->slug.'/diffs/'.basename($diff['file']),
+                'diff_percent' => $diff['percent'] ?? null,
             ];
         }
         foreach ($groups as &$shots) {
             usort($shots, static fn (array $a, array $b) => self::STATUS_ORDER[$a['status']] <=> self::STATUS_ORDER[$b['status']]
-                ?: ($b['diffPercent'] ?? 0) <=> ($a['diffPercent'] ?? 0)
+                ?: ($b['diff_percent'] ?? 0) <=> ($a['diff_percent'] ?? 0)
                 ?: [$a['name'], $a['viewport']] <=> [$b['name'], $b['viewport']]);
         }
         unset($shots);
 
-        return [
-            'path' => self::comparisonPath($project, $head),
-            'head' => $head,
-            'previous' => $previous,
-            'previous_label' => $head->manifest->previousVersion(),
-            'groups' => $this->anonymousFirst($groups),
-        ];
+        return $this->anonymousFirst($groups);
     }
 
     /**
@@ -141,13 +138,11 @@ final class Renderer
     private function gallery(Project $project, Snapshot $snapshot): array
     {
         $groups = [];
-        foreach ($snapshot->manifest->shots() as $shot) {
-            if ('removed' !== $shot['status']) {
-                $groups[$shot['user']][$shot['name']][] = [
-                    'viewport' => $shot['viewport'],
-                    'url' => $this->imageUrl($project, $snapshot, 'screenshots/'.$shot['file']),
-                ];
-            }
+        foreach ($snapshot->shots as $shot) {
+            $groups[$shot['user']][$shot['name']][] = [
+                'viewport' => $shot['viewport'],
+                'url' => $this->imageUrl($project, $shot['blob']),
+            ];
         }
         foreach ($groups as &$names) {
             ksort($names);
@@ -174,34 +169,38 @@ final class Renderer
     }
 
     /**
-     * The URL of a snapshot's image, relative to the site root.
+     * The URL of a screenshot's image, relative to the site root.
      *
-     * @param Project  $project  the project
-     * @param Snapshot $snapshot the snapshot holding the image
-     * @param string   $path     the PNG's path in the folder, e.g. "screenshots/frontpage--desktop.png"
+     * @param Project     $project the project
+     * @param string|null $blob    the screenshot's blob id
      *
-     * @return string|null e.g. "foo/1.2.2/screenshots/frontpage--desktop.webp", or null if the snapshot doesn't have it
+     * @return string|null e.g. "foo/images/3f2a….webp", or null without a blob or image
      */
-    private function imageUrl(Project $project, Snapshot $snapshot, string $path): ?string
+    private function imageUrl(Project $project, ?string $blob): ?string
     {
-        $image = $snapshot->image($path);
+        $image = null === $blob ? null : ($project->images[$blob] ?? null);
 
-        return null === $image ? null : sprintf('%s/%s/%s', $project->slug, $snapshot->id(), $image);
+        return null === $image ? null : $project->slug.'/images/'.basename($image);
     }
 
     /**
-     * Copies a snapshot's converted images and manifest.json to the site.
+     * Copies a project's converted images and diffs to the site. Images are
+     * named by blob id, so a screenshot held by several refs is published
+     * once.
      *
-     * @param Project  $project  the project
-     * @param Snapshot $snapshot the snapshot to publish
+     * @param Project $project the project to publish
      */
-    private function publishSnapshot(Project $project, Snapshot $snapshot): void
+    private function publishImages(Project $project): void
     {
-        $target = sprintf('%s/%s/%s', $this->outputDir, $project->slug, $snapshot->id());
-        foreach (['screenshots', 'diffs'] as $dir) {
-            Files::copyDir($snapshot->dir.'/'.$dir, $target.'/'.$dir);
+        $target = $this->outputDir.'/'.$project->slug;
+        @mkdir($target.'/images', recursive: true);
+        @mkdir($target.'/diffs', recursive: true);
+        foreach ($project->images as $image) {
+            copy($image, $target.'/images/'.basename($image));
         }
-        copy($snapshot->dir.'/manifest.json', $target.'/manifest.json');
+        foreach ($project->diffs as $diff) {
+            copy($diff['file'], $target.'/diffs/'.basename($diff['file']));
+        }
     }
 
     /**

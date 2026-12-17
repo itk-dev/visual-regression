@@ -1,20 +1,17 @@
 # itk-dev/visual-regression
 
-See README.md for how the tooling and the overview work.
+See README.md for how the overview works, and project-example/README.md for
+how a project takes its screenshots.
 
-- `snapshot/` is built into a Docker image (`Dockerfile`; `vr.sh` is its entry
-  point) that each project runs as a compose service
-  (`examples/docker-compose.visual.yml`) with the project mounted at
-  `/project`. `.github/workflows/check.yml` runs `check.sh` on release PRs.
-  Projects use the newest image and `check.yml@main` (there are no tooling
-  versions), so a merge reaches every project at its next run. Anything that changes rendering or
-  comparison (Playwright, threshold, platform) is flagged on comparisons with
-  earlier releases.
-- Screenshots live in each project's `tests/visual/snapshots/` (the newest
-  release); older releases' are in their git tags, which `vr.sh` compares
-  with. `manifest.json` (schema 2) is written by `results.mjs` and read by
-  `check.sh` and the overview.
-- `site/` builds the overview (plain PHP + Twig, no framework) by reading the
-  projects' folders with git, and deploys from `main`.
+- `project-example/` holds the files a project copies, at the paths they have
+  in a project. It's plain Playwright with no library of ours: projects own
+  their copy, so a change here only reaches projects that copy it again.
+  Committing the screenshots and the CI check are optional for a project.
+- `site/` builds the overview (plain PHP + Twig, no framework) by reading
+  `tests/visual/snapshots/` of the projects in `projects.json` with git, and
+  deploys from `main`. There's no manifest: versions come from branch and tag
+  names, and a screenshot's status from comparing blob ids between refs.
+  The conventions it relies on are in project-example/README.md#conventions;
+  changing them means changing both.
 - No self-test project in this repo. Testing happens manually in a real
-  project using `examples/`.
+  project using `project-example/`, and the overview with `--local`.

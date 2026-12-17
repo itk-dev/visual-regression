@@ -8,21 +8,15 @@
   <h1>{{ project.name }}</h1>
   <p class="vr-lead"><a href="https://github.com/{{ project.repo }}">{{ project.repo }}</a></p>
 
-  <h2>Releases</h2>
   {% for version in project.pending %}
-    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>release/{{ version }}: no screenshots yet</strong>Run <code>task visual:release</code> on the branch and commit <code>tests/visual/snapshots/</code>.</div></div>
+    <div class="itkaarhus-callout itkaarhus-callout--info"><div><strong>release/{{ version }}: no screenshots</strong>The branch has no screenshots in <code>tests/visual/snapshots/</code>.</div></div>
   {% endfor %}
-  {% if project.releases is empty %}
-    <p class="vr-muted">No screenshots yet: run <code>task visual:release</code> on a release branch and commit <code>tests/visual/snapshots/</code>.</p>
-  {% else %}
-    <p class="vr-muted">Each release compared with the one before it. Open releases are read from their release branch, the others from their tag (the newest {{ constant('ItkDev\\VisualRegression\\SnapshotFetcher::TAGS') }}).</p>
-    {% include '_comparisons.html.twig' with {snapshots: project.releases} %}
-  {% endif %}
 
-  <h2>Screenshots</h2>
-  <ul class="vr-list">
-    {% for snapshot in project.releases %}
-      <li><a href="{{ snapshot.id }}/">{{ snapshot.label }}</a> <span class="vr-muted">{{ snapshot.manifest.capturedAt|date('Y-m-d H:i') }} · {{ snapshot.manifest.summary.total }} screenshots</span></li>
-    {% endfor %}
-  </ul>
+  {% set snapshots = project.defaultBranch ? [project.defaultBranch]|merge(project.releases) : project.releases %}
+  {% if snapshots is empty %}
+    <p class="vr-muted">No committed screenshots in <code>tests/visual/snapshots/</code> on the default branch, a release branch or one of the newest tags.</p>
+  {% else %}
+    <p class="vr-muted">Each release compared with the release before it, and the default branch with the newest release. Open releases are read from their release branch, the others from their tag (the newest {{ constant('ItkDev\\VisualRegression\\SnapshotFetcher::TAGS') }}).</p>
+    {% include '_comparisons.html.twig' with {snapshots: snapshots} %}
+  {% endif %}
 {% endblock %}

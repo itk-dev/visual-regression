@@ -43,18 +43,19 @@ foreach ($projects as $project) {
         // One broken project must not take the whole overview down.
         $project->problem = 'error: '.$e->getMessage();
         $project->snapshots = [];
+        $project->comparisons = [];
         $project->pending = [];
         fwrite(STDERR, "{$project->repo}: {$e->getMessage()}\n");
     }
 }
 
-// Cache entry names contain each folder's tree id, so they change with the screenshots.
+// A folder's tree id changes only when its screenshots do.
 $fingerprint = sha1(json_encode(array_map(static fn (Project $project) => [
     $project->repo,
     $project->name,
     $project->problem,
     $project->pending,
-    array_map(static fn (Snapshot $snapshot) => [basename($snapshot->dir), $snapshot->ref], $project->snapshots),
+    array_map(static fn (Snapshot $snapshot) => [$snapshot->id, $snapshot->kind, $snapshot->tree, $snapshot->playwright], $project->snapshots),
 ], $projects)));
 $fingerprintFile = $siteDir.'/var/cache/fingerprint';
 $changed = !is_file($fingerprintFile) || file_get_contents($fingerprintFile) !== $fingerprint;
