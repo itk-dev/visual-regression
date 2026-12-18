@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { sessionFile, users } from './users';
+import { sessionFile, users, wholePixelBox } from './users';
 
 // One test per page in users.ts, per user, at each viewport.
 
@@ -31,7 +31,7 @@ for (const { user, password, pages } of users) {
         // toHaveScreenshot waits until two screenshots in a row match, then
         // compares with the one in snapshots/.
         if (selector) {
-          await expect(page.locator(selector).first()).toHaveScreenshot(file, options);
+          await expect(page).toHaveScreenshot(file, { ...options, fullPage: true, clip: await wholePixelBox(page, selector) });
         } else {
           await expect(page).toHaveScreenshot(file, { ...options, fullPage: true });
         }
@@ -39,3 +39,4 @@ for (const { user, password, pages } of users) {
     }
   });
 }
+

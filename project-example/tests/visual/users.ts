@@ -73,3 +73,31 @@ export const users: VisualUser[] = [
  * @returns the session file's path
  */
 export const sessionFile = (user: string): string => path.join(__dirname, '.auth', `${user}.json`);
+
+/**
+ * Returns the box of the first element matching the selector, in page
+ * coordinates and rounded out to whole pixels to prevent fractional pixels
+ * from causing mismatches between runs.
+ */
+export const wholePixelBox = async (
+    page: Page,
+    selector: string,
+): Promise<{ x: number; y: number; width: number; height: number }> => {
+  const locator = page.locator(selector).first();
+  await locator.waitFor();
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error(`${selector} isn't visible`);
+  }
+  // boundingBox() is relative to the viewport; the clip is in page coordinates.
+  const scrollY = await page.evaluate(() => window.scrollY);
+  const scrollX = await page.evaluate(() => window.scrollX);
+  const x = Math.floor(box.x + scrollX);
+  const y = Math.floor(box.y + scrollY);
+  return {
+    x,
+    y,
+    width: Math.ceil(box.x + scrollX + box.width) - x,
+    height: Math.ceil(box.y + scrollY + box.height) - y,
+  };
+};

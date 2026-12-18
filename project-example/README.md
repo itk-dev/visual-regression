@@ -162,13 +162,16 @@ screenshots from the project's branches and tags with git, and relies on:
 Screenshots taken on one machine can be compared on another (a colleague's,
 or CI), so they must render the same:
 
-- **The Playwright image's tag follows `package.json`.** The tasks read the
-  version from it, and the image has the matching browser. The version is
-  exact (no `^`): Playwright only finds the browser it was released with.
+- **The Playwright image's tag matches `package.json`.** The image has the
+  browser that Playwright version was released with, and Playwright only
+  finds that one: if they differ, it stops with an error about a missing
+  browser. Keep the version exact in `package.json` (no `^`).
 - **It always runs as `linux/amd64`**, like GitHub's runners. Apple Silicon
   Macs run it through emulation, which is slower but renders the same.
 - **The threshold is 0.1**, stricter than Playwright's default of 0.2, which
   let a dark blue to dark green header pass.
 
-**Upgrading Playwright:** change the version in `package.json`, run
-`npm install` in `tests/visual/` for the lock file, then `task visual:update`.
+**Upgrading Playwright:** change the version in `tests/visual/package.json`
+and in the `playwright` service's image tag in the project's compose setup,
+run `npm install` in `tests/visual/` for the lock file, then
+`task visual:update`.

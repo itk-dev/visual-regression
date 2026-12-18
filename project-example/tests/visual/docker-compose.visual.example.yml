@@ -2,14 +2,13 @@
 # setup in the project root (e.g. docker-compose.override.yml); the paths
 # below are relative to the project root.
 #
-# PLAYWRIGHT_VERSION is set by tests/visual/Taskfile.yml from
-# tests/visual/package.json, so run it through `task visual:update` or
-# `task visual:test`. It's empty otherwise, so the project's other compose
-# commands still work. The tasks run the service as "playwright": rename it
-# there too if the project already has one.
+# The tasks in tests/visual/Taskfile.yml run the service as "playwright":
+# rename it there too if the project already has one.
 services:
   playwright:
-    image: mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION:-set-by-task-visual}-noble
+    # Must match @playwright/test in tests/visual/package.json: Playwright
+    # only finds the browser it was released with.
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
     # The same rendering on Apple Silicon Macs as in CI.
     platform: linux/amd64
     # Only run on demand, never by "docker compose up".
